@@ -1,15 +1,9 @@
-"use client";
+import { requireAdminPage } from '@/lib/auth/requireAdmin';
+import ProductsPageClient from './ProductsPageClient';
 
-import { Suspense } from 'react';
-import ProductsPageContent from './ProductsPageContent';
-import { AdminTableSkeleton } from '@/components/skeletons/AdminTableSkeleton';
+export const dynamic = 'force-dynamic';
 
-export default function ProductsPage() {
-  return (
-    <div className="p-6">
-      <Suspense fallback={<AdminTableSkeleton />}>
-        <ProductsPageContent />
-      </Suspense>
-    </div>
-  );
+export default async function ProductsPage() {
+  await requireAdminPage();
+  return <ProductsPageClient />;
 }

@@ -153,16 +153,47 @@ export async function placeOrder(
   redirect(`/payment/success?order_id=${orderId}`);
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Used by the (guest-capable) payment success page. Looks up by the unguessable
+ * UUID `id` only (never the sequential order_number). Orders owned by a user are
+ * returned only to that user or an admin; guest orders (user_id null) are
+ * returned to anyone holding the UUID. Returns only what the success page needs.
+ */
 export async function getOrderDetails(orderId: string) {
   try {
+    if (typeof orderId !== "string" || !UUID_RE.test(orderId)) {
+      return null;
+    }
+
     const { data, error } = await supabaseAdmin
       .from("orders")
-      .select("*")
+      .select("ordered_products, total_amount, order_number, user_id")
       .eq("id", orderId)
       .single();
 
     if (error) {
       throw error;
+    }
+
+    if (data.user_id) {
+      const cookieStore = await cookies();
+      const supabase = createClient(cookieStore);
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) return null;
+
+      if (user.id !== data.user_id) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .single();
+        if (profile?.role !== "admin") return null;
+      }
     }
 
     return {
@@ -173,29 +204,6 @@ export async function getOrderDetails(orderId: string) {
   } catch (error) {
     console.error("Failed to fetch order details:", error);
     return null;
-  }
-}
-
-export async function updateOrderStatus(orderId: string, status: string) {
-  try {
-    console.log(`🔵 Updating order ${orderId.substring(0, 8)}... status to: ${status}`);
-    
-    const { error } = await supabaseAdmin
-      .from("orders")
-      .update({ order_status: status })
-      .eq("id", orderId);
-
-    if (error) {
-      console.error('🔴 Failed to update order status:', error);
-      throw error;
-    }
-
-    console.log(`✅ Order status updated successfully to: ${status}`);
-    revalidatePath("/admin/orders");
-    return { success: true };
-  } catch (error) {
-    console.error("🔴 Failed to update order status:", error);
-    return { success: false, error };
   }
 }
 

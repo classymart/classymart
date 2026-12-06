@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import cloudinary from "@/lib/cloudinary";
 import { contentfulManagementClient, contentfulClient } from "@/lib/contentful"; // Import contentfulClient for getLookbookData
+import { requireAdminAction } from "@/lib/auth/requireAdmin";
 
 // Helper function to upload an image to Cloudinary (re-using from offerActions)
 async function uploadImage(file: File): Promise<string> {
@@ -24,6 +25,9 @@ async function uploadImage(file: File): Promise<string> {
 }
 
 export async function updateLookbook(prevState: any, formData: FormData) {
+  const auth = await requireAdminAction();
+  if (!auth.ok) return { error: auth.error };
+
   const title = formData.get("title") as string;
   const subtitle = formData.get("subtitle") as string;
   const ctaButtonText = formData.get("ctaButtonText") as string;

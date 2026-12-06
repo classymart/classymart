@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import cloudinary from "@/lib/cloudinary";
 import { contentfulManagementClient } from "@/lib/contentful";
+import { requireAdminAction } from "@/lib/auth/requireAdmin";
 
 // Helper function to upload an image to Cloudinary
 async function uploadImage(file: File): Promise<string> {
@@ -22,6 +23,9 @@ async function uploadImage(file: File): Promise<string> {
 }
 
 export async function createOrUpdateSocialPost(prevState: any, formData: FormData) {
+  const auth = await requireAdminAction();
+  if (!auth.ok) return { error: auth.error };
+
   const postId = formData.get("postId") as string | null;
 
   const data = {
@@ -84,6 +88,9 @@ export async function createOrUpdateSocialPost(prevState: any, formData: FormDat
 }
 
 export async function deleteSocialPost(prevState: any, formData: FormData) {
+  const auth = await requireAdminAction();
+  if (!auth.ok) return { error: auth.error };
+
   const postId = formData.get("postId") as string;
 
   try {

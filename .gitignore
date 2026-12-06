@@ -148,3 +148,5 @@ vite.config.ts.timestamp-*
 
 # typescript
 next-env.d.ts
+# sensitive local data
+orders.json

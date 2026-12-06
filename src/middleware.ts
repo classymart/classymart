@@ -1,68 +1,95 @@
+import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 /**
- * Edge-Safe Middleware
- * 
- * This middleware performs ONLY basic cookie-based session checks.
- * It does NOT import @supabase/ssr to remain compatible with Edge Runtime.
- * 
- * Detailed authorization (role checks, etc.) is handled in the actual
- * server components and API routes ("Defense in Depth").
+ * Auth middleware using the @supabase/ssr pattern.
+ *
+ * - Validates the session with supabase.auth.getUser() (verified against the
+ *   Supabase Auth server; cookie presence alone is never trusted).
+ * - /admin/*   (except /admin/login): must be logged in AND profiles.role === 'admin'.
+ * - /api/admin/*: same, but answers 401/403 JSON instead of redirecting.
+ * - /account/*: must be logged in.
+ *
+ * Pages, actions and routes still re-check via lib/auth/requireAdmin
+ * (defense in depth).
  */
 export async function middleware(request: NextRequest) {
-  try {
-    const pathname = request.nextUrl.pathname;
+  const { pathname } = request.nextUrl;
+  const isApiAdmin = pathname.startsWith('/api/admin');
 
-    // Check for Supabase session cookie
-    // The cookie name pattern is typically: sb-<project-ref>-auth-token
-    // We'll check for any cookie starting with 'sb-' and containing 'auth-token'
-    const hasSessionCookie = Array.from(request.cookies.getAll()).some(
-      cookie => cookie.name.includes('sb-') && cookie.name.includes('auth-token')
-    );
+  let response = NextResponse.next({ request });
 
-    // Protect admin routes (except login page)
-    if (pathname.startsWith('/admin') && pathname !== '/admin/login' && !hasSessionCookie) {
-      return NextResponse.redirect(new URL('/admin/login', request.url));
-    }
-
-    // Protect customer account routes
-    if (pathname.startsWith('/account') && !hasSessionCookie) {
-      return NextResponse.redirect(new URL('/', request.url));
-    }
-
-    return NextResponse.next();
-  } catch (e) {
-    // If ANY error occurs during the middleware execution,
-    // invalidate the response and force a clean redirect to the login page.
-    // This is a safe fallback.
-    console.error("Error in middleware:", e);
-    const response = NextResponse.next({
-      request: {
-        headers: request.headers,
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options)
+          );
+        },
       },
-    });
-    
-    // Attempt to clear potentially bad cookies
-    response.cookies.delete('sb-access-token');
-    response.cookies.delete('sb-refresh-token');
-    
-    // Clear any auth-token cookies
-    const authCookies = Array.from(request.cookies.getAll()).filter(
-      cookie => cookie.name.includes('sb-') && cookie.name.includes('auth-token')
-    );
-    authCookies.forEach(cookie => {
-      response.cookies.delete(cookie.name);
-    });
-    
-    // For admin routes, always redirect to login on error
-    if (request.nextUrl.pathname.startsWith('/admin')) {
-      return NextResponse.redirect(new URL('/admin/login', request.url));
     }
-    
+  );
+
+  // Carry over any refreshed session cookies onto redirect/JSON responses.
+  const withCookies = (target: NextResponse) => {
+    response.cookies.getAll().forEach((c) => target.cookies.set(c));
+    return target;
+  };
+  const redirectTo = (path: string) =>
+    withCookies(NextResponse.redirect(new URL(path, request.url)));
+  const deny = (status: 401 | 403) =>
+    withCookies(
+      NextResponse.json(
+        { success: false, error: status === 401 ? 'Unauthorized' : 'Forbidden' },
+        { status }
+      )
+    );
+
+  try {
+    const isAdminArea =
+      (pathname.startsWith('/admin') && pathname !== '/admin/login') || isApiAdmin;
+    const isAccountArea = pathname.startsWith('/account');
+
+    if (!isAdminArea && !isAccountArea) return response;
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      if (isApiAdmin) return deny(401);
+      return redirectTo(isAdminArea ? '/admin/login' : '/');
+    }
+
+    if (isAdminArea) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single();
+
+      if (profile?.role !== 'admin') {
+        return isApiAdmin ? deny(403) : redirectTo('/');
+      }
+    }
+
     return response;
+  } catch (e) {
+    // Fail closed for protected areas.
+    console.error('Error in middleware:', e);
+    if (isApiAdmin) return deny(401);
+    return redirectTo(pathname.startsWith('/admin') ? '/admin/login' : '/');
   }
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/account/:path*'],
+  matcher: ['/admin/:path*', '/account/:path*', '/api/admin/:path*'],
 };

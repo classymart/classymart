@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAdminApi } from "@/lib/auth/requireAdmin";
 import { getProductBySlugRaw } from "@/lib/contentful";
 
 export const dynamic = 'force-dynamic';
@@ -7,6 +8,9 @@ export async function GET(
   request: Request,
   { params }: { params: { slug: string } }
 ) {
+  const auth = await requireAdminApi();
+  if (!auth.ok) return auth.response;
+
   try {
     const { slug } = params;
 

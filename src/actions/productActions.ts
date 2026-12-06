@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import cloudinary from "@/lib/cloudinary"; // Assuming image uploads are involved
 import { contentfulManagementClient } from "@/lib/contentful";
+import { requireAdminAction } from "@/lib/auth/requireAdmin";
 
 // Interface for upload result with publicId for rollback capability
 interface UploadResult {
@@ -47,6 +48,9 @@ async function deleteCloudinaryImages(publicIds: string[]): Promise<void> {
 }
 
 export async function createOrUpdateProduct(prevState: any, formData: FormData) {
+  const auth = await requireAdminAction();
+  if (!auth.ok) return { error: auth.error };
+
   const productId = formData.get("productId") as string | null;
   const name = formData.get("name") as string;
 
@@ -167,6 +171,11 @@ export async function createOrUpdateProduct(prevState: any, formData: FormData) 
 }
 
 export async function deleteProduct(prevState: any, formData: FormData) {
+  const auth = await requireAdminAction();
+  if (!auth.ok) {
+    redirect("/admin/products?error=" + encodeURIComponent(auth.error));
+  }
+
   const productId = formData.get("productId") as string;
 
   try {

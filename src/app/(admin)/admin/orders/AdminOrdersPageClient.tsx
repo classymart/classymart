@@ -7,7 +7,7 @@ import OrderFilter from '@/components/admin/OrderFilter';
 import { AdminTableSkeleton } from '@/components/skeletons/AdminTableSkeleton';
 import { Eye } from 'lucide-react';
 import { OrderDetailsModal } from '@/components/admin/OrderDetailsModal';
-import { createClient } from '@/lib/supabase/client';
+import { getAdminOrders } from '@/actions/adminActions';
 
 interface Order {
   id: string;
@@ -41,20 +41,13 @@ function AdminOrdersPageContent() {
     setError(null);
     try {
       const status = currentStatus || 'all';
-      const supabase = createClient();
-
-      let query = supabase.from('orders').select('*');
-      if (status && status !== 'all') {
-        query = query.eq('order_status', status);
-      }
-
-      const { data: orders, error } = await query.order('created_at', { ascending: false });
+      const { data, error } = await getAdminOrders(status);
 
       if (error) {
-        throw error;
+        throw new Error(error);
       }
 
-      setOrders(orders || []);
+      setOrders((data as Order[]) || []);
     } catch (err: any) {
       setError(err.message);
     } finally {
