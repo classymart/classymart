@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { mapStatusToCustomerFriendlyText } from "@/lib/utils";
+import { mapStatusToCustomerFriendlyText, sanitizeImageUrl } from "@/lib/utils";
 
 export const dynamic = 'force-dynamic';
 
@@ -71,7 +71,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
                 <div className="relative w-20 h-20 flex-shrink-0 rounded-md overflow-hidden bg-muted">
                   {item.images?.main ? (
                     <Image
-                      src={item.images.main}
+                      src={sanitizeImageUrl(item.images.main)}
                       alt={item.name}
                       fill
                       className="object-cover"

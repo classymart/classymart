@@ -9,6 +9,7 @@ import { SubmitButton } from "@/components/ui/SubmitButton";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { sanitizeImageUrl } from "@/lib/utils";
 
 interface LookbookFormClientProps {
   initialLookbook: any | null;
@@ -108,7 +109,7 @@ export function LookbookFormClient({ initialLookbook }: LookbookFormClientProps)
         {previewUrl && (
           <div className="mt-4">
             <Image
-              src={previewUrl}
+              src={sanitizeImageUrl(previewUrl, undefined, { allowBlob: true })}
               alt="Image preview"
               width={200}
               height={200}

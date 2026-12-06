@@ -8,6 +8,7 @@ import { placeOrder } from "@/actions/orderActions";
 import { PaymentMethodSelector } from "@/components/checkout/PaymentMethodSelector";
 import { CheckoutSubmitButton } from "@/components/checkout/CheckoutSubmitButton";
 import { CheckoutPageLayout } from "@/components/checkout/CheckoutPageLayout";
+import { sanitizeImageUrl } from "@/lib/utils";
 
 type ShippingInfo = {
   email: string;
@@ -243,7 +244,7 @@ export default function CheckoutPage() {
                   >
                     <div className="flex items-center gap-4">
                       <Image
-                        src={item.images?.main || (item as any).image || "/logo.png"}
+                        src={sanitizeImageUrl(item.images?.main || (item as any).image, "/logo.png")}
                         alt={item.name}
                         width={56}
                         height={56}

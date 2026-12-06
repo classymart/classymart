@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { sanitizeImageUrl } from '@/lib/utils';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -22,7 +23,7 @@ function CartItem({ item, removeFromCart, updateQuantity }: CartItemProps) {
   console.log('CartItem item:', item);
   // THE CRITICAL FIX: Use the specific image selected by the user
   // Priority: item.image (selected) > item.images.main (default) > fallback
-  const imageUrl = item.image || item.images?.main || (item as any).image || "/logo.png";
+  const imageUrl = sanitizeImageUrl(item.image || item.images?.main || (item as any).image, "/logo.png");
   console.log('Using image URL:', imageUrl);
   
   // Helper to get color name - handles both string and object

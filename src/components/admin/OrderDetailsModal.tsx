@@ -9,6 +9,7 @@ import {
   SheetDescription,
 } from '@/components/ui/Sheet';
 import { Package, User, MapPin, CreditCard, DollarSign } from 'lucide-react';
+import { sanitizeImageUrl } from '@/lib/utils';
 
 interface OrderProduct {
   id: string;
@@ -110,7 +111,7 @@ export function OrderDetailsModal({ order, onClose }: OrderDetailsModalProps) {
                   className="flex items-center gap-3 p-3 bg-white dark:bg-gray-900 rounded-md"
                 >
                   <Image
-                    src={item.images?.main || '/logo.png'}
+                    src={sanitizeImageUrl(item.images?.main, '/logo.png')}
                     alt={item.name}
                     width={60}
                     height={60}

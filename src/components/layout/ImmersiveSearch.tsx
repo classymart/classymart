@@ -6,6 +6,7 @@ import { useSearchStore } from '@/stores/search-store';
 import { Search, X } from 'lucide-react';
 import Image from 'next/image';
 import { Product } from '@/types/product';
+import { sanitizeImageUrl } from '@/lib/utils';
 
 export function ImmersiveSearch() {
   const { isOpen, close } = useSearchStore();
@@ -114,7 +115,7 @@ export function ImmersiveSearch() {
               >
                 <div className="flex items-center">
                   <Image
-                    src={product.images.main}
+                    src={sanitizeImageUrl(product.images?.main)}
                     alt={product.name}
                     width={50}
                     height={50}

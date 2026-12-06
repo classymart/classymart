@@ -11,6 +11,7 @@ import { AdminInput } from "@/components/admin/AdminInput";
 import { ColorSwatchManager } from "@/components/admin/ColorSwatchManager";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { sanitizeImageUrl } from "@/lib/utils";
 
 interface ProductFormProps {
   product: any | null;
@@ -240,7 +241,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
             {mainImagePreview && (
               <div className="mt-2">
                 <Image
-                  src={mainImagePreview}
+                  src={sanitizeImageUrl(mainImagePreview, undefined, { allowBlob: true })}
                   alt="Main image preview"
                   width={100}
                   height={100}
@@ -267,7 +268,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
                 {galleryPreviews.map((src, index) => (
                   <Image
                     key={index}
-                    src={src}
+                    src={sanitizeImageUrl(src, undefined, { allowBlob: true })}
                     alt={`Gallery image ${index + 1}`}
                     width={100}
                     height={100}

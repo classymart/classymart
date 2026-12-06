@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { isAllowedImageUrl } from '@/lib/utils';
 
 export function LookbookSection({ lookbook }: { lookbook: any }) {
   if (!lookbook) {
@@ -9,7 +10,7 @@ export function LookbookSection({ lookbook }: { lookbook: any }) {
   return (
     <section className="relative overflow-hidden lg:h-[70vh] mt-16 sm:mt-24">
       <div className="relative h-full">
-        {lookbook.fields.backgroundImage && (
+        {lookbook.fields.backgroundImage && isAllowedImageUrl(lookbook.fields.backgroundImage) && (
           <Image
             src={lookbook.fields.backgroundImage}
             alt={lookbook.fields.title || 'Lookbook background'}

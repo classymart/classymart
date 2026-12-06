@@ -7,6 +7,7 @@ import Image from 'next/image';
 import { CartItem, useCartStore } from '@/stores/cart-store';
 import { useEffect, useState } from 'react';
 import { getOrderDetails } from '@/actions/orderActions';
+import { sanitizeImageUrl } from '@/lib/utils';
 
 interface OrderData {
   cart: CartItem[];
@@ -92,7 +93,7 @@ export default function PaymentSuccessContent() {
                     >
                       <div className="flex items-center gap-4">
                         <Image
-                          src={item.images?.main || (item as any).image || "/logo.png"}
+                          src={sanitizeImageUrl(item.images?.main || (item as any).image, "/logo.png")}
                           alt={item.name}
                           width={56}
                           height={56}

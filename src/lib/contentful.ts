@@ -1,6 +1,7 @@
 import { createClient } from "contentful";
 import { createClient as createManagementClient } from "contentful-management";
 import { Product } from "@/types/product";
+import { isAllowedImageUrl, sanitizeImageUrl } from "@/lib/utils";
 
 export const contentfulClient = createClient({
   space: process.env.CONTENTFUL_SPACE_ID!,
@@ -17,8 +18,12 @@ function transformContentfulProduct(entry: any): Product {
   }
 
   const fields = entry.fields;
-  const mainImage = fields.mainImage || "/images/placeholder.png";
-  const galleryImages = fields.galleryImages || [];
+  const mainImage = sanitizeImageUrl(fields.mainImage);
+  const galleryImages = Array.isArray(fields.galleryImages)
+    ? fields.galleryImages.filter(
+        (img: unknown): img is string => typeof img === "string" && isAllowedImageUrl(img)
+      )
+    : [];
 
   return {
     id: entry.sys.id,
@@ -169,7 +174,7 @@ function transformContentfulOffer(entry: any) {
     title: entry.fields.title || "",
     ctaButtonText: entry.fields.ctaButtonText || "",
     ctaLink: entry.fields.ctaLink || "",
-    image: entry.fields.image || "",
+    image: sanitizeImageUrl(entry.fields.image),
   };
 }
 
@@ -196,8 +201,13 @@ export async function getLookbookData() {
     if (entries.items.length === 0) {
       return null;
     }
-    
-    return entries.items[0];
+
+    const lookbook = entries.items[0];
+    if (lookbook?.fields?.backgroundImage && !isAllowedImageUrl(lookbook.fields.backgroundImage as string)) {
+      lookbook.fields.backgroundImage = "";
+    }
+
+    return lookbook;
 
   } catch (error) {
     return null;
@@ -223,7 +233,7 @@ function transformContentfulSocialPost(entry: any) {
   if (!entry || !entry.fields) return null;
   return {
     id: entry.sys.id,
-    image: entry.fields.image || "",
+    image: sanitizeImageUrl(entry.fields.image),
     postLink: entry.fields.postLink || "",
   };
 }

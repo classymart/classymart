@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { sanitizeImageUrl } from "@/lib/utils";
 import { Instagram, Facebook } from "lucide-react";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTiktok, faFacebookF, faInstagram } from '@fortawesome/free-brands-svg-icons';
@@ -56,7 +57,7 @@ export function SocialProofSection({ socialPosts }: SocialProofSectionProps) {
           >
             {/* Post Image */}
             <Image
-              src={post.image}
+              src={sanitizeImageUrl(post.image)}
               alt="Classy Mart Social Media Post"
               fill
               className="object-cover transition-transform duration-300 group-hover:scale-110"
