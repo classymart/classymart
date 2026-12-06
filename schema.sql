@@ -30,3 +30,62 @@ CREATE TABLE public.profiles (
   CONSTRAINT profiles_pkey PRIMARY KEY (id),
   CONSTRAINT profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id)
 );
+CREATE TABLE public.products (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  contentful_id text UNIQUE,
+  name text NOT NULL,
+  slug text NOT NULL UNIQUE,
+  price numeric NOT NULL CHECK (price >= 0::numeric),
+  original_price numeric CHECK (original_price IS NULL OR original_price >= 0::numeric),
+  main_image text,
+  gallery_images ARRAY NOT NULL DEFAULT '{}'::text[],
+  category text,
+  subcategory text,
+  sizes ARRAY NOT NULL DEFAULT '{}'::text[],
+  colors ARRAY NOT NULL DEFAULT '{}'::text[],
+  color_swatches jsonb NOT NULL DEFAULT '[]'::jsonb,
+  short_description text,
+  long_description text,
+  sizing_and_fit text,
+  materials_and_care text,
+  stock integer NOT NULL DEFAULT 0 CHECK (stock >= 0),
+  is_featured boolean NOT NULL DEFAULT false,
+  display_on_homepage boolean NOT NULL DEFAULT false,
+  rating numeric NOT NULL DEFAULT 0,
+  review_count integer NOT NULL DEFAULT 0,
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT products_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.featured_offers (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  contentful_id text UNIQUE,
+  title text NOT NULL,
+  cta_button_text text,
+  cta_link text,
+  image text,
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT featured_offers_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.lookbook (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  singleton boolean NOT NULL DEFAULT true UNIQUE CHECK (singleton),
+  contentful_id text UNIQUE,
+  title text NOT NULL,
+  subtitle text,
+  cta_button_text text,
+  cta_link text,
+  background_image text,
+  updated_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT lookbook_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.social_posts (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  contentful_id text UNIQUE,
+  image text,
+  post_link text,
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT social_posts_pkey PRIMARY KEY (id)
+);
