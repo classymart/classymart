@@ -4,7 +4,7 @@ interface AdminTextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaEl
 
 const AdminTextarea = React.forwardRef<HTMLTextAreaElement, AdminTextareaProps>(
   ({ className, ...props }, ref) => {
-    const commonClasses = "p-3 bg-white/10 text-foreground border border-muted-gold/20 rounded-lg backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-primary font-heading w-full";
+    const commonClasses = "p-3 bg-white/10 text-foreground border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary font-heading w-full";
 
     return (
       <textarea

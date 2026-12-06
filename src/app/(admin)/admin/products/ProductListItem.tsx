@@ -1,67 +1,89 @@
 "use client";
 
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import Image from "next/image";
+import { useRef } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import { deleteProduct } from "@/actions/productActions";
 import { DeleteConfirmationDialog } from "@/components/admin/DeleteConfirmationDialog";
-import { useRef } from "react";
+import { sanitizeImageUrl } from "@/lib/utils";
 
 interface ProductListItemProps {
   product: any;
 }
 
+const fmt = (n: unknown) => {
+  const v = Number(n);
+  return Number.isFinite(v) ? v.toLocaleString("en-US") : "0";
+};
+
 export function ProductListItem({ product }: ProductListItemProps) {
   const formRef = useRef<HTMLFormElement>(null);
-  
-  // Bind the deleteProduct action with null as prevState
   const boundDeleteProduct = deleteProduct.bind(null, null);
 
-  const handleConfirmDelete = () => {
-    if (formRef.current) {
-      formRef.current.requestSubmit();
-    }
-  };
+  const stock = Number(product.stock) || 0;
+  const original = Number(product.original_price ?? product.originalPrice) || 0;
+  const price = Number(product.price) || 0;
+  const imageSrc = sanitizeImageUrl(product.images?.main ?? product.main_image);
+  const stockClass =
+    stock <= 0 ? "text-red-400" : stock <= 5 ? "text-amber-400" : "text-muted-foreground";
+  const stockLabel = stock <= 0 ? "Out of stock" : stock <= 5 ? `Only ${stock} left` : `${stock} in stock`;
 
   return (
-    <tr>
-      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
-        {product.name}
-      </td>
-      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
-        {product.category}
-      </td>
-      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
-        ৳&nbsp;{product.price.toFixed(2)}
-      </td>
-      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
-        {product.stock}
-      </td>
-      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-        <div className="flex gap-2 justify-end">
-          <Link href={`/admin/products/${product.slug}`}>
-            <Button
-              variant="outline"
-              className="text-green-500 border-green-500 hover:bg-green-50 dark:text-green-400 dark:border-green-400"
-            >
-              Edit
-            </Button>
+    <div className="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-white/5">
+      <div className="relative aspect-square bg-white/5">
+        <Image
+          src={imageSrc}
+          alt={product.name}
+          fill
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+          className="object-cover"
+        />
+      </div>
+
+      <div className="flex flex-1 flex-col gap-1 p-3">
+        <h3 className="line-clamp-2 text-sm font-medium leading-snug">{product.name}</h3>
+        {product.category && (
+          <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+            {product.category}
+          </span>
+        )}
+        <div className="mt-1 flex items-baseline justify-between gap-2">
+          <p className="font-heading font-bold">
+            ৳{fmt(price)}
+            {original > price && (
+              <span className="ml-1.5 text-xs font-normal text-muted-foreground line-through">
+                ৳{fmt(original)}
+              </span>
+            )}
+          </p>
+          <span className={`text-[11px] ${stockClass}`}>{stockLabel}</span>
+        </div>
+
+        <div className="mt-auto flex gap-2 pt-3">
+          <Link
+            href={`/admin/products/${product.slug}`}
+            className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/5 text-xs font-medium hover:bg-white/10"
+          >
+            <Pencil size={14} />
+            Edit
           </Link>
 
           <form ref={formRef} action={boundDeleteProduct}>
             <input type="hidden" name="productId" value={product.id} />
           </form>
 
-          <DeleteConfirmationDialog onConfirm={handleConfirmDelete}>
-            <Button
+          <DeleteConfirmationDialog onConfirm={() => formRef.current?.requestSubmit()}>
+            <button
               type="button"
-              variant="destructive"
-              className="bg-red-500 text-white hover:bg-red-600"
+              aria-label={`Delete ${product.name}`}
+              className="flex min-h-[40px] w-10 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-muted-foreground hover:bg-red-500/20 hover:text-red-400"
             >
-              Delete
-            </Button>
+              <Trash2 size={15} />
+            </button>
           </DeleteConfirmationDialog>
         </div>
-      </td>
-    </tr>
+      </div>
+    </div>
   );
 }

@@ -8,7 +8,7 @@ type AdminInputProps = {
 
 const AdminInput = React.forwardRef<HTMLInputElement | HTMLTextAreaElement, AdminInputProps>(
   ({ as = 'input', className, type, ...props }, ref) => {
-    let commonClasses = "p-3 bg-white/10 text-foreground border border-muted-gold/20 rounded-lg backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-primary font-heading";
+    let commonClasses = "p-3 bg-white/10 text-foreground border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary font-heading";
     if (type !== 'checkbox') {
       commonClasses += ' w-full';
     }

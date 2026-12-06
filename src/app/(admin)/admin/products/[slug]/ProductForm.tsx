@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -73,7 +75,7 @@ function Req() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-muted-gold/20 bg-white/5 p-4 space-y-4">
+    <section className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-4">
       <h2 className="text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -279,12 +281,15 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
   };
 
   const selectClass =
-    "p-3 bg-white/10 text-foreground border border-muted-gold/20 rounded-lg backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-primary font-heading w-full text-base min-h-[44px]";
+    "p-3 bg-white/10 text-foreground border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary font-heading w-full text-base min-h-[44px]";
   const invalid = (k: keyof ProductFieldErrors) => (errors[k] ? "border-red-500" : "");
   const mainPreview = newMain?.url ?? existingMain;
 
   return (
     <div className="container mx-auto p-4 max-w-3xl">
+      <Link href="/admin/products" className="mb-2 inline-flex min-h-[40px] items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft size={16} /> Back to products
+      </Link>
       <h1 className="text-2xl font-bold mb-1">{product ? "Edit Product" : "Add New Product"}</h1>
       <p className="text-sm text-muted-foreground mb-4">
         Fields marked <span className="text-red-400">*</span> are required. Everything else is optional.
@@ -519,7 +524,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
         </Section>
 
         {/* More details */}
-        <details className="rounded-xl border border-muted-gold/20 bg-white/5 p-4">
+        <details className="rounded-2xl border border-white/10 bg-white/5 p-4">
           <summary className="cursor-pointer text-lg font-semibold min-h-[44px] flex items-center">
             More details (optional)
           </summary>
@@ -552,7 +557,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
           <Button
             type="submit"
             disabled={isPending}
-            className="w-full min-h-[48px] bg-green-500 text-black hover:bg-green-600 text-base"
+            className="w-full min-h-[48px] rounded-lg bg-white text-black hover:bg-white/90 text-base font-semibold"
           >
             {isPending ? "Saving…" : product ? "Save changes" : "Save product"}
           </Button>

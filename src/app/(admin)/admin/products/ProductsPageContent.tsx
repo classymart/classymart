@@ -6,13 +6,14 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ProductListItem } from "./ProductListItem";
-import { MobileProductCard } from "./MobileProductCard";
+import { Plus, Search } from "lucide-react";
 
 export default function ProductsPageContent() {
   const searchParams = useSearchParams();
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
 
   // Fetch products from API route
   useEffect(() => {
@@ -85,65 +86,55 @@ export default function ProductsPageContent() {
     );
   }
 
+  const q = query.trim().toLowerCase();
+  const visible = q
+    ? products.filter((p) =>
+        `${p.name ?? ""} ${p.category ?? ""}`.toLowerCase().includes(q)
+      )
+    : products;
+
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Products</h1>
-        <Link href="/admin/products/new">
-          <Button className="bg-green-500 text-black hover:bg-green-600">
-            Add New Product
-          </Button>
+      <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
+        <h1 className="mr-auto text-xl font-bold md:text-2xl">
+          Products <span className="text-sm font-normal text-muted-foreground">({products.length})</span>
+        </h1>
+        <div className="relative w-full sm:w-64 order-3 sm:order-none">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search products…"
+            aria-label="Search products"
+            className="w-full min-h-[40px] rounded-lg border border-white/10 bg-white/5 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+        </div>
+        <Link
+          href="/admin/products/new"
+          className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-black hover:bg-white/90"
+        >
+          <Plus size={16} />
+          Add Product
         </Link>
       </div>
 
       {products.length === 0 ? (
-        <div className="text-center py-12 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-          <p className="text-gray-500 dark:text-gray-400 mb-4">
-            No products found
-          </p>
-          <Link href="/admin/products/new">
-            <Button className="bg-green-500 text-black hover:bg-green-600">
-              Add Your First Product
-            </Button>
+        <div className="rounded-2xl border border-white/10 bg-white/5 py-12 text-center">
+          <p className="mb-4 text-muted-foreground">No products yet</p>
+          <Link
+            href="/admin/products/new"
+            className="inline-flex min-h-[40px] items-center rounded-lg bg-white px-4 text-sm font-semibold text-black hover:bg-white/90"
+          >
+            Add Your First Product
           </Link>
         </div>
+      ) : visible.length === 0 ? (
+        <p className="py-12 text-center text-muted-foreground">No products match &ldquo;{query}&rdquo;.</p>
       ) : (
-        <div className="bg-white dark:bg-gray-800 shadow-md rounded-lg overflow-hidden">
-          
-          {/* Mobile Card View */}
-          <div className="md:hidden space-y-4 p-4">
-            {products.map((product) => (
-              <MobileProductCard key={product.id} product={product} />
-            ))}
-          </div>
-
-          {/* Desktop Table View */}
-          <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 hidden md:table">
-            <thead className="bg-gray-50 dark:bg-gray-700">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                  Product Name
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                  Category
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                  Price
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                  Stock
-                </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-              {products.map((product) => (
-                <ProductListItem key={product.id} product={product} />
-              ))}
-            </tbody>
-          </table>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {visible.map((product) => (
+            <ProductListItem key={product.id} product={product} />
+          ))}
         </div>
       )}
     </div>
