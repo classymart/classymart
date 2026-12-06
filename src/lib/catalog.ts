@@ -242,6 +242,22 @@ export async function getAllCollections(): Promise<string[]> {
   return Array.from(categories);
 }
 
+/** Distinct raw category values currently stored on products (admin form dropdown). */
+export async function getCategoryList(): Promise<string[]> {
+  try {
+    const { data, error } = await supabaseAdmin.from("products").select("category");
+    if (error) throw error;
+    const set = new Set<string>();
+    (data ?? []).forEach((r: { category: string | null }) => {
+      if (r.category && r.category.trim()) set.add(r.category.trim());
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  } catch (error) {
+    console.error("Error fetching category list:", error);
+    return [];
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Featured offers
 // ---------------------------------------------------------------------------

@@ -12,6 +12,7 @@ export default function ProductPageClient() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isNew, setIsNew] = useState(false);
+  const [categories, setCategories] = useState<string[]>([]);
 
   useEffect(() => {
     async function fetchProduct() {
@@ -28,6 +29,7 @@ export default function ProductPageClient() {
         if (result.success) {
           setProduct(result.data);
           setIsNew(result.isNew || false);
+          setCategories(Array.isArray(result.categories) ? result.categories : []);
         } else {
           setError(result.error || "Failed to load product");
         }
@@ -84,7 +86,7 @@ export default function ProductPageClient() {
   // Render form only when data is loaded
   return (
     <div className="p-6">
-      <ProductForm product={product} />
+      <ProductForm product={product} categories={categories} />
     </div>
   );
 }

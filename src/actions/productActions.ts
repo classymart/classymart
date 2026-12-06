@@ -5,6 +5,10 @@ import { redirect } from "next/navigation";
 import cloudinary from "@/lib/cloudinary"; // Assuming image uploads are involved
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAction } from "@/lib/auth/requireAdmin";
+import {
+  cleanText, hasImageSignature, makeSlug, MAX_GALLERY_IMAGES, normalizeCategory,
+  normalizeSwatches, parseSizes, parseWholeNumber, validateImageFile,
+} from "@/lib/productInput";
 
 // Interface for upload result with publicId for rollback capability
 interface UploadResult {
@@ -47,115 +51,163 @@ async function deleteCloudinaryImages(publicIds: string[]): Promise<void> {
   }
 }
 
-export async function createOrUpdateProduct(prevState: any, formData: FormData) {
+export type ProductFieldErrors = Partial<
+  Record<
+    | "name" | "category" | "price" | "originalPrice" | "stock"
+    | "mainImage" | "galleryImages" | "sizes" | "colorSwatches",
+    string
+  >
+>;
+
+export interface ProductActionState {
+  success?: boolean;
+  message?: string;
+  error?: string;
+  fieldErrors?: ProductFieldErrors;
+}
+
+function isFile(v: unknown): v is File {
+  return typeof v === "object" && v !== null && typeof (v as File).arrayBuffer === "function" && (v as File).size > 0;
+}
+
+// Server-side image check: type, size and real file signature.
+async function checkImage(file: File): Promise<string | null> {
+  const basic = validateImageFile(file);
+  if (basic) return basic;
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  if (!hasImageSignature(head)) return "File is not a valid JPG, PNG or WebP image.";
+  return null;
+}
+
+export async function createOrUpdateProduct(
+  prevState: any,
+  formData: FormData
+): Promise<ProductActionState> {
   const auth = await requireAdminAction();
   if (!auth.ok) return { error: auth.error };
 
-  const productId = formData.get("productId") as string | null;
-  const name = formData.get("name") as string;
+  const productId = ((formData.get("productId") as string | null) || "").trim() || null;
+  const fieldErrors: ProductFieldErrors = {};
 
-  // Server-side validation
-  if (!name) {
-    return { error: "Product name is required." };
-  }
+  const name = cleanText(formData.get("name"));
+  if (!name) fieldErrors.name = "Product name is required.";
 
-  // The slug is generated ONLY on create. Edits keep the stored slug so
-  // product URLs never change. Leading/trailing hyphens are trimmed.
-  const generatedSlug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  if (!productId && !generatedSlug) {
-    return { error: "Product name must contain at least one letter or number." };
-  }
+  const category = normalizeCategory(formData.get("category"));
+  if (!category) fieldErrors.category = "Please choose or add a category.";
 
-  const data = {
-    price: parseInt(formData.get('price') as string || '0', 10),
-    originalPrice: parseInt(formData.get('originalPrice') as string || '0', 10),
-    stock: parseInt(formData.get('stock') as string || '0', 10),
-    rating: parseFloat(formData.get("rating") as string || '0'),
-    reviewCount: parseInt(formData.get("reviewCount") as string || '0', 10),
-  };
+  const priceR = parseWholeNumber(formData.get("price"), { required: true, label: "Price" });
+  if (!priceR.ok) fieldErrors.price = priceR.error;
+  const origR = parseWholeNumber(formData.get("originalPrice"), { label: "Original price" });
+  if (!origR.ok) fieldErrors.originalPrice = origR.error;
+  const stockR = parseWholeNumber(formData.get("stock"), { label: "Stock" });
+  if (!stockR.ok) fieldErrors.stock = stockR.error;
 
-  if (!Number.isInteger(data.price) || data.price < 0) {
-    return { error: "Price must be a non-negative whole number." };
-  }
-  if (!Number.isInteger(data.stock) || data.stock < 0) {
-    return { error: "Stock must be a non-negative whole number." };
-  }
+  const sizes = parseSizes(formData.get("sizes"));
 
-  const category = formData.get("category") as string;
-  const subcategory = formData.get("subcategory") as string;
-  const sizes = ((formData.get("sizes") as string) || "").split(',').map(s => s.trim()).filter(Boolean);
-  const shortDescription = formData.get("shortDescription") as string;
-  const longDescription = formData.get("longDescription") as string;
-  const sizingAndFit = formData.get("sizingAndFit") as string;
-  const materialsAndCare = formData.get("materialsAndCare") as string;
-  const isFeatured = formData.get("isFeatured") === "on"; // Checkbox value
-  const displayOnHomepage = formData.get("displayOnHomepage") === "on"; // Checkbox value
-
-  // Parse color swatches JSON
-  const colorSwatchesJSON = formData.get("colorSwatches") as string;
-  let colorSwatches: Array<{ name: string; hex: string }> = [];
+  let swatchInput: unknown = [];
   try {
-    const parsed = colorSwatchesJSON ? JSON.parse(colorSwatchesJSON) : [];
-    if (Array.isArray(parsed)) colorSwatches = parsed;
+    const raw = formData.get("colorSwatches");
+    swatchInput = typeof raw === "string" && raw ? JSON.parse(raw) : [];
   } catch {
-    return { error: "Color swatches are invalid." };
+    fieldErrors.colorSwatches = "Colors could not be read. Please re-add them.";
   }
-  // Colors are derived from the swatch names so the collection color filter works.
-  const colors = colorSwatches
-    .map((c) => (typeof c?.name === "string" ? c.name.trim() : ""))
-    .filter(Boolean);
+  const { swatches: colorSwatches, colors } = normalizeSwatches(swatchInput);
 
-  const mainImageFile = formData.get("mainImage") as File;
-  const currentMainImageUrl = formData.get("currentMainImageUrl") as string | null;
-  const galleryImageFiles = formData.getAll("galleryImages") as File[];
-  let currentGalleryImageUrls: string[] = [];
+  // --- Images -------------------------------------------------------------
+  const mainEntry = formData.get("mainImage");
+  const mainImageFile = isFile(mainEntry) ? mainEntry : null;
+  const galleryImageFiles = formData.getAll("galleryImages").filter(isFile);
+  const keptGalleryRaw: string[] = [];
   try {
     const parsed = JSON.parse((formData.get("currentGalleryImageUrls") as string) || "[]");
-    if (Array.isArray(parsed)) currentGalleryImageUrls = parsed;
+    if (Array.isArray(parsed)) {
+      for (const u of parsed) if (typeof u === "string") keptGalleryRaw.push(u);
+    }
   } catch {
-    return { error: "Gallery image data is invalid." };
+    fieldErrors.galleryImages = "Gallery image data is invalid. Please reload the page.";
+  }
+  const requestedMainUrl = cleanText(formData.get("currentMainImageUrl"));
+
+  if (mainImageFile) {
+    const err = await checkImage(mainImageFile);
+    if (err) fieldErrors.mainImage = err;
+  }
+  if (!fieldErrors.galleryImages) {
+    if (keptGalleryRaw.length + galleryImageFiles.length > MAX_GALLERY_IMAGES) {
+      fieldErrors.galleryImages = `At most ${MAX_GALLERY_IMAGES} gallery images.`;
+    } else {
+      for (const f of galleryImageFiles) {
+        const err = await checkImage(f);
+        if (err) {
+          fieldErrors.galleryImages = `${f.name || "Image"}: ${err}`;
+          break;
+        }
+      }
+    }
+  }
+
+  // On edit, trust only URLs that already belong to the stored product.
+  type ExistingRow = {
+    slug: string; category: string | null; main_image: string | null; gallery_images: string[] | null;
+  };
+  let existing = null as ExistingRow | null;
+  if (productId) {
+    const { data, error } = await supabaseAdmin
+      .from("products")
+      .select("slug, category, main_image, gallery_images")
+      .eq("id", productId)
+      .maybeSingle();
+    if (error || !data) return { error: "Product not found. It may have been deleted." };
+    existing = data as ExistingRow;
+  }
+  const existingMain = existing?.main_image ?? null;
+  const existingGallery = existing?.gallery_images ?? [];
+  const keptMainUrl = existingMain && requestedMainUrl === existingMain ? existingMain : null;
+  const keptGallery = keptGalleryRaw.filter((u) => existingGallery.includes(u));
+
+  if (!mainImageFile && !keptMainUrl) {
+    fieldErrors.mainImage = fieldErrors.mainImage ?? "A main image is required.";
+  }
+
+  if (Object.keys(fieldErrors).length > 0 || !name || !priceR.ok || !stockR.ok || !origR.ok) {
+    return { error: "Please fix the highlighted fields.", fieldErrors };
   }
 
   // Track newly uploaded images for rollback on error
   const newlyUploadedPublicIds: string[] = [];
 
   try {
-    let mainImageUrl: string | null = currentMainImageUrl || null;
-    if (mainImageFile && mainImageFile.size > 0) {
+    let mainImageUrl: string | null = keptMainUrl;
+    if (mainImageFile) {
       const result = await uploadImageWithId(mainImageFile);
       mainImageUrl = result.url;
       newlyUploadedPublicIds.push(result.publicId);
     }
 
-    let galleryImageUrls: string[] = [...currentGalleryImageUrls];
+    const galleryImageUrls: string[] = [...keptGallery];
     for (const file of galleryImageFiles) {
-      if (file && file.size > 0) {
-        const result = await uploadImageWithId(file);
-        galleryImageUrls.push(result.url);
-        newlyUploadedPublicIds.push(result.publicId);
-      }
+      const result = await uploadImageWithId(file);
+      galleryImageUrls.push(result.url);
+      newlyUploadedPublicIds.push(result.publicId);
     }
 
+    // rating / review_count are intentionally not written: the DB defaults
+    // apply on create and existing values are preserved on edit.
     const row = {
       name,
-      price: data.price,
-      original_price: data.originalPrice > 0 ? data.originalPrice : null,
+      price: priceR.value as number,
+      original_price: origR.value && origR.value > 0 ? origR.value : null,
       category,
-      subcategory,
-      stock: data.stock,
+      subcategory: cleanText(formData.get("subcategory")),
+      stock: stockR.value ?? 0,
       sizes,
       colors,
-      short_description: shortDescription,
-      long_description: longDescription,
-      sizing_and_fit: sizingAndFit,
-      materials_and_care: materialsAndCare,
-      is_featured: isFeatured,
-      display_on_homepage: displayOnHomepage,
-      rating: Number.isFinite(data.rating) ? data.rating : 0,
-      review_count: Number.isFinite(data.reviewCount) ? data.reviewCount : 0,
+      short_description: cleanText(formData.get("shortDescription")),
+      long_description: cleanText(formData.get("longDescription")),
+      sizing_and_fit: cleanText(formData.get("sizingAndFit")),
+      materials_and_care: cleanText(formData.get("materialsAndCare")),
+      is_featured: formData.get("isFeatured") === "on",
+      display_on_homepage: formData.get("displayOnHomepage") === "on",
       main_image: mainImageUrl,
       gallery_images: galleryImageUrls,
       color_swatches: colorSwatches,
@@ -175,19 +227,35 @@ export async function createOrUpdateProduct(prevState: any, formData: FormData) 
     } else {
       const { data: created, error } = await supabaseAdmin
         .from("products")
-        .insert({ ...row, slug: generatedSlug })
+        .insert({ ...row, slug: makeSlug(name) })
         .select("slug")
         .single();
       if (error) throw error;
       savedSlug = created.slug;
     }
 
-    // Comprehensive revalidation for all affected pages
-    revalidatePath("/"); // Homepage (featured products, just for you)
-    revalidatePath(`/products/${savedSlug}`); // Individual product page
-    revalidatePath("/collections/all"); // All products collection
-    revalidatePath(`/collections/${category}`); // Specific category page
-    revalidatePath("/admin/products"); // Admin products page
+    // Cleanup: remove images that were replaced or removed (best effort, after DB success)
+    const orphanIds: string[] = [];
+    if (existingMain && existingMain !== mainImageUrl) {
+      const id = extractPublicId(existingMain);
+      if (id) orphanIds.push(id);
+    }
+    for (const u of existingGallery) {
+      if (!galleryImageUrls.includes(u)) {
+        const id = extractPublicId(u);
+        if (id) orphanIds.push(id);
+      }
+    }
+    if (orphanIds.length > 0) await deleteCloudinaryImages(orphanIds);
+
+    revalidatePath("/");
+    revalidatePath(`/products/${savedSlug}`);
+    revalidatePath("/collections/all");
+    revalidatePath(`/collections/${category}`);
+    if (existing?.category && existing.category !== category) {
+      revalidatePath(`/collections/${existing.category}`);
+    }
+    revalidatePath("/admin/products");
 
     return { success: true, message: "Product saved successfully!" };
   } catch (error: any) {
@@ -201,9 +269,19 @@ export async function createOrUpdateProduct(prevState: any, formData: FormData) 
 
     // 23505 = Postgres unique_violation (duplicate slug)
     if (error?.code === "23505") {
-      return { error: "A product with this name already exists (duplicate slug). Please use a different name." };
+      return {
+        error: "A product with this name already exists.",
+        fieldErrors: { name: "A product with this name already exists (duplicate slug). Please use a different name." },
+      };
     }
-    return { error: error.message || "Failed to save product. Please check server logs." };
+    // Cloudinary errors carry http_code; keep the form data and say what failed
+    if (error?.http_code || /cloudinary|upload/i.test(String(error?.message))) {
+      return {
+        error: "Image upload failed. Your form is kept; please try again.",
+        fieldErrors: { mainImage: "Image upload failed. Please try again or use a smaller image." },
+      };
+    }
+    return { error: error?.message || "Failed to save product. Please check server logs." };
   }
 }
 
