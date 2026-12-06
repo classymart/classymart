@@ -1,12 +1,26 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { Product } from '@/types/product';
+import { MAX_QTY_PER_LINE } from '@/lib/orderPricing';
 
 export interface CartItem extends Product {
   quantity: number;
   size?: string;
   color?: string | { name: string; hex: string };
   image?: string; // The specific image selected by the user
+}
+
+export type CartColor = string | { name: string; hex: string };
+
+/** Color identity is its name, never the object reference. */
+export function colorName(color?: CartColor | null): string {
+  if (!color) return '';
+  return typeof color === 'string' ? color : color.name ?? '';
+}
+
+/** A cart line is identified by productId + size + color name (all strings). */
+export function cartLineKey(line: { id: string; size?: string; color?: CartColor | null }): string {
+  return `${line.id}|${line.size ?? ''}|${colorName(line.color)}`;
 }
 
 interface CartState {
@@ -22,59 +36,36 @@ export const useCartStore = create<CartState>()(
     (set) => ({
       cartItems: [],
       addToCart: (item) => {
-        console.log('addToCart item:', item);
         set((state) => {
-          // Helper to compare colors
-          const isSameColor = (color1?: string | { name: string; hex: string }, color2?: string | { name: string; hex: string }) => {
-            if (!color1 && !color2) return true;
-            if (!color1 || !color2) return false;
-            if (typeof color1 === 'string' && typeof color2 === 'string') return color1 === color2;
-            if (typeof color1 === 'object' && typeof color2 === 'object') return color1.name === color2.name;
-            return false;
-          };
-
-          // Check if item with same id, size, color, AND image already exists
-          // Different images should create separate cart items!
-          const existingItem = state.cartItems.find(
-            (cartItem) =>
-              cartItem.id === item.id &&
-              cartItem.size === item.size &&
-              isSameColor(cartItem.color, item.color) &&
-              cartItem.image === item.image // ✅ THE FIX: Also compare images
-          );
-          
-          if (existingItem) {
-            // Increment quantity of existing item (same product, size, color, AND image)
-            const updatedCart = state.cartItems.map((cartItem) =>
-              cartItem.id === item.id &&
-              cartItem.size === item.size &&
-              isSameColor(cartItem.color, item.color) &&
-              cartItem.image === item.image // ✅ THE FIX: Also compare images
-                ? { ...cartItem, quantity: cartItem.quantity + 1 }
-                : cartItem
-            );
-            return { cartItems: updatedCart };
-          } else {
-            // Add new item with quantity 1
-            return { cartItems: [...state.cartItems, { ...item, quantity: 1 }] };
+          // Line identity = productId + size + color name (see cartLineKey).
+          const key = cartLineKey(item);
+          const exists = state.cartItems.some((c) => cartLineKey(c) === key);
+          if (exists) {
+            return {
+              cartItems: state.cartItems.map((c) =>
+                cartLineKey(c) === key
+                  ? { ...c, quantity: Math.min(c.quantity + 1, MAX_QTY_PER_LINE) }
+                  : c
+              ),
+            };
           }
+          return { cartItems: [...state.cartItems, { ...item, quantity: 1 }] };
         });
       },
       removeFromCart: (productId, size, color) =>
-        set((state) => ({
-          cartItems: state.cartItems.filter(
-            (item) =>
-              !(item.id === productId && item.size === size && item.color === color)
-          ),
-        })),
+        set((state) => {
+          const key = cartLineKey({ id: productId, size, color });
+          return { cartItems: state.cartItems.filter((item) => cartLineKey(item) !== key) };
+        }),
       updateQuantity: (productId, quantity, size, color) =>
-        set((state) => ({
-          cartItems: state.cartItems.map((item) =>
-            item.id === productId && item.size === size && item.color === color
-              ? { ...item, quantity }
-              : item
-          ),
-        })),
+        set((state) => {
+          const key = cartLineKey({ id: productId, size, color });
+          return {
+            cartItems: state.cartItems.map((item) =>
+              cartLineKey(item) === key ? { ...item, quantity: Math.max(1, Math.min(Math.floor(quantity) || 1, MAX_QTY_PER_LINE)) } : item
+            ),
+          };
+        }),
       clearCart: () => set({ cartItems: [] }),
     }),
     {

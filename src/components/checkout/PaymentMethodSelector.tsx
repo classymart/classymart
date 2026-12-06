@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
+import { PAYMENT_METHODS } from '@/lib/orderPricing';
 import { CheckCircle2, Circle, HandCoins } from 'lucide-react';
 import Image from 'next/image';
 import {
@@ -11,11 +12,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 
-const paymentMethods = [
-  { id: 'cod', name: 'Cash on Delivery', disabled: false },
-  { id: 'bkash', name: 'bKash', disabled: true },
-  { id: 'nagad', name: 'Nagad', disabled: true },
-];
+const paymentMethods = PAYMENT_METHODS;
 
 interface PaymentMethodSelectorProps {
   onPaymentMethodChange: (methodId: string) => void;

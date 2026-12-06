@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useCartStore } from "@/stores/cart-store";
+import { useState, useEffect, useTransition } from "react";
+import { useCartStore, cartLineKey, colorName } from "@/stores/cart-store";
+import { calculateShipping } from "@/lib/orderPricing";
 import Image from "next/image";
 
 import { placeOrder } from "@/actions/orderActions";
@@ -55,19 +56,49 @@ export default function CheckoutPage() {
     (sum, item) => sum + item.price * item.quantity,
     0
   );
-  const shippingCost = 150;
+  // Estimate only: the server recomputes everything from the database.
+  const shippingCost = calculateShipping(subtotal);
   const total = subtotal + shippingCost;
 
-  // Prepare cart details for server action
-  const cartDetails = {
-    items: cart,
-    subtotal: subtotal,
-    shippingCost: shippingCost,
-    totalAmount: total,
+  const [isPending, startTransition] = useTransition();
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const [priceChange, setPriceChange] = useState<{ serverTotal: number; previousTotal: number } | null>(null);
+
+  // Send only identifiers + choices. Never prices or totals-to-trust.
+  const submitOrder = (form: HTMLFormElement, confirmTotalChange: boolean, expectedTotal: number) => {
+    const formData = new FormData(form);
+    const lines = cart.map((item) => ({
+      productId: item.id,
+      quantity: item.quantity,
+      size: item.size,
+      color: colorName(item.color) || undefined,
+    }));
+    setOrderError(null);
+    startTransition(async () => {
+      const result = await placeOrder(lines, expectedTotal, confirmTotalChange, formData);
+      // On success the server action redirects, so we only get here on failure.
+      if (!result) return;
+      if (result.status === "price_changed") {
+        setPriceChange({ serverTotal: result.serverTotal, previousTotal: result.previousTotal });
+      } else {
+        setPriceChange(null);
+        setOrderError(result.error);
+      }
+    });
   };
 
-  // Bind cart details to the server action
-  const placeOrderWithCart = placeOrder.bind(null, cartDetails);
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setPriceChange(null);
+    submitOrder(e.currentTarget, false, total);
+  };
+
+  const confirmNewTotal = (form: HTMLFormElement | null) => {
+    if (!form || !priceChange) return;
+    const confirmed = priceChange.serverTotal;
+    setPriceChange(null);
+    submitOrder(form, true, confirmed);
+  };
 
   const CheckoutContent = (
     <main className="min-h-screen bg-background text-foreground pt-10 sm:pt-12 px-4 sm:px-8">
@@ -77,7 +108,7 @@ export default function CheckoutPage() {
           <h1 className="font-heading text-3xl dark:text-soft-white mb-8">
             Shipping Information
           </h1>
-          <form action={placeOrderWithCart} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-6">
             {/* Form fields remain the same */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
@@ -214,10 +245,33 @@ export default function CheckoutPage() {
               <PaymentMethodSelector onPaymentMethodChange={setPaymentMethod} />
             </div>
 
-            <div className="mt-12">
+            <div className="mt-12 space-y-4">
+              {orderError && (
+                <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-400 font-sans">
+                  {orderError}
+                </p>
+              )}
+              {priceChange && (
+                <div role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm font-sans space-y-3">
+                  <p className="text-foreground">
+                    Prices have changed since you added these items. Your total is now{" "}
+                    <strong>৳&nbsp;{priceChange.serverTotal.toFixed(2)}</strong> (you saw ৳&nbsp;
+                    {priceChange.previousTotal.toFixed(2)}). Please confirm to place the order at the new total.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={(e) => confirmNewTotal(e.currentTarget.closest("form"))}
+                    className="px-4 py-2 rounded-lg bg-primary text-primary-foreground font-bold uppercase tracking-wider font-heading disabled:opacity-50"
+                  >
+                    Confirm new total &amp; place order
+                  </button>
+                </div>
+              )}
               <CheckoutSubmitButton
                 className="w-full bg-primary text-primary-foreground dark:bg-primary dark:text-rich-black font-bold uppercase tracking-wider font-heading py-4 rounded-lg transition-transform hover:scale-105 disabled:opacity-50"
-                disabled={cart.length === 0}
+                disabled={cart.length === 0 || isPending || !!priceChange}
+                pending={isPending}
               >
                 Place Order
               </CheckoutSubmitButton>
@@ -239,7 +293,7 @@ export default function CheckoutPage() {
               <div className="space-y-4 mb-6 max-h-60 overflow-y-auto pr-2">
                 {cart.map((item) => (
                   <div
-                    key={item.id}
+                    key={cartLineKey(item)}
                     className="flex items-center justify-between"
                   >
                     <div className="flex items-center gap-4">
@@ -286,7 +340,7 @@ export default function CheckoutPage() {
                   <p>৳&nbsp;{shippingCost.toFixed(2)}</p>
                 </div>
                 <div className="flex justify-between text-lg font-bold dark:text-soft-white mt-2 font-sans">
-                  <p>Total</p>
+                  <p>Estimated total</p>
                   <p>৳&nbsp;{total.toFixed(2)}</p>
                 </div>
               </div>

@@ -6,15 +6,18 @@ import { Button } from "@/components/ui/button";
 interface CheckoutSubmitButtonProps {
   children: React.ReactNode;
   className?: string;
-  disabled?: boolean; // Add this line
+  disabled?: boolean;
+  pending?: boolean;
 }
 
 export function CheckoutSubmitButton({
   children,
   className,
   disabled,
+  pending: pendingProp,
 }: CheckoutSubmitButtonProps) {
-  const { pending } = useFormStatus();
+  const { pending: formPending } = useFormStatus();
+  const pending = formPending || !!pendingProp;
 
   return (
     <Button type="submit" disabled={pending || disabled} className={className}>

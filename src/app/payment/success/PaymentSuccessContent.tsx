@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { CheckCircle } from 'lucide-react';
 import Image from 'next/image';
-import { CartItem, useCartStore } from '@/stores/cart-store';
+import { CartItem, cartLineKey, useCartStore } from '@/stores/cart-store';
 import { useEffect, useState } from 'react';
 import { getOrderDetails } from '@/actions/orderActions';
 import { sanitizeImageUrl } from '@/lib/utils';
@@ -88,7 +88,7 @@ export default function PaymentSuccessContent() {
                 <div className="space-y-4 mb-6 max-h-60 overflow-y-auto pr-2">
                   {cart.map((item) => (
                     <div
-                      key={item.id}
+                      key={cartLineKey(item)}
                       className="flex items-center justify-between"
                     >
                       <div className="flex items-center gap-4">

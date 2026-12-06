@@ -5,127 +5,123 @@ import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase";
 import { createClient } from "@/lib/supabase/server"; // Corrected import
 import { cookies } from "next/headers";
+import { validateCartLines, validateCustomer, priceOrder, type DbProduct } from "@/lib/orderPricing";
 
-interface CartItem {
-  id: string;
-  name: string;
-  price: number;
-  quantity: number;
-  images?: {
-    main: string;
-  };
-}
+export type PlaceOrderResult =
+  | { status: "error"; error: string; field?: string }
+  | { status: "price_changed"; serverTotal: number; previousTotal: number };
 
-interface CartDetails {
-  items: CartItem[];
-  subtotal: number;
-  shippingCost: number;
-  totalAmount: number;
-}
-
+/**
+ * Creates an order. The client may send ONLY the cart lines
+ * ({ productId, quantity, size, color }), the checkout form, and the total it
+ * displayed (used solely to detect a price change, never stored). Prices,
+ * shipping, totals, statuses and user_id are all computed/decided here.
+ */
 export async function placeOrder(
-  cartDetails: CartDetails,
+  rawLines: unknown,
+  displayedTotal: number | null,
+  confirmTotalChange: boolean,
   formData: FormData
-) {
-  let orderId = null;
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+): Promise<PlaceOrderResult> {
+  const fail = (error: string, field?: string): PlaceOrderResult => ({ status: "error", error, field });
 
-  const { data: { user } } = await supabase.auth.getUser();
+  if (!(formData instanceof FormData)) return fail("Invalid request.");
 
+  const linesResult = validateCartLines(rawLines);
+  if (!linesResult.ok) return fail(linesResult.error, linesResult.field);
 
-  try {
-    // Extract form data
-    const firstName = formData.get("firstName") as string;
-    const lastName = formData.get("lastName") as string;
-    const customerName = `${firstName} ${lastName}`.trim();
-    const customerPhone = formData.get("phone") as string;
-    const streetAddress = formData.get("address") as string;
-    const upazila = formData.get("upazila") as string;
-    const district = formData.get("district") as string;
+  const customerResult = validateCustomer({
+    firstName: formData.get("firstName"),
+    lastName: formData.get("lastName"),
+    phone: formData.get("phone"),
+    address: formData.get("address"),
+    upazila: formData.get("upazila"),
+    district: formData.get("district"),
+    email: formData.get("email"),
+    paymentMethod: formData.get("paymentMethod"),
+  });
+  if (!customerResult.ok) return fail(customerResult.error, customerResult.field);
+  const { customer } = customerResult;
 
-    const customerAddress = `${streetAddress}, ${upazila}, ${district}`.trim();
-    const customerCity = district;
-    const customerEmail = (formData.get("email") as string) || null;
-    const paymentMethod = formData.get("paymentMethod") as string;
-
-    // Construct the order payload according to Supabase schema
-    const orderPayload = {
-      user_id: user ? user.id : null, // This is the key line
-      customer_name: customerName,
-      customer_phone: customerPhone,
-      customer_address: customerAddress,
-      customer_city: customerCity,
-      customer_email: customerEmail,
-      ordered_products: cartDetails.items,
-      subtotal: cartDetails.subtotal,
-      shipping_cost: cartDetails.shippingCost,
-      total_amount: cartDetails.totalAmount,
-      payment_method: paymentMethod,
-      payment_status: "pending",
-      order_status: "pending",
-    };
-
-    // Insert order into Supabase
-    console.log('🔵 Inserting order to Supabase...');
-    const { data, error } = await supabaseAdmin
-      .from("orders")
-      .insert(orderPayload)
-      .select("id")
-      .single();
-
-    if (error) {
-      console.error('🔴 Supabase insert failed:', error);
-      throw error;
-    }
-    
-    if (!data) {
-      console.error('🔴 No data returned from insert');
-      throw new Error('Failed to create order - no data returned');
-    }
-    
-    orderId = data.id;
-    console.log('✅ Order inserted successfully. ID:', orderId);
-
-    // --- AUTOMATED STOCK REDUCTION LOGIC ---
-    // Atomically decrement stock per ordered item via the decrement_stock RPC.
-    // The order is already saved, so failures are logged (product id + quantity
-    // only, no customer data) and never fail the order.
-    for (const item of cartDetails.items) {
-      if (!item.id) {
-        console.warn("Skipping stock decrement for item without ID");
-        continue;
-      }
-      try {
-        const { data: decremented, error: stockError } = await supabaseAdmin.rpc("decrement_stock", {
-          p_product_id: item.id,
-          p_qty: item.quantity,
-        });
-        if (stockError || decremented !== true) {
-          console.error(
-            `Stock decrement failed: product=${item.id} quantity=${item.quantity}`,
-            stockError ? stockError.message : "insufficient stock or product not found"
-          );
-        }
-      } catch (rpcError) {
-        console.error(`Stock decrement error: product=${item.id} quantity=${item.quantity}`, rpcError);
-      }
-    }
-    // --- END OF STOCK REDUCTION LOGIC ---
-
-    // Revalidate admin orders page and products
-    revalidatePath("/admin/orders");
-    revalidatePath("/products");
-    revalidatePath("/");
-
-  } catch (error: any) {
-    // This will now only catch REAL errors (database connection, etc.)
-    console.error('Error in placeOrder:', error);
-    return redirect(`/payment/fail?error=${encodeURIComponent(error.message)}`);
+  // Load authoritative product data (service role).
+  const ids = Array.from(new Set(linesResult.lines.map((l) => l.productId)));
+  const { data: products, error: productsError } = await supabaseAdmin
+    .from("products")
+    .select("id, name, price, main_image, sizes, colors, color_swatches, stock")
+    .in("id", ids);
+  if (productsError || !products) {
+    console.error("placeOrder: failed to load products:", productsError?.message);
+    return fail("We couldn't place your order right now. Please try again.");
   }
 
-  // Redirect to success page
-  redirect(`/payment/success?order_id=${orderId}`);
+  const priced = priceOrder(linesResult.lines, products as DbProduct[]);
+  if (!priced.ok) return fail(priced.error, priced.field);
+
+  // If the customer saw a different total, make them confirm before anything is created.
+  if (
+    !confirmTotalChange &&
+    typeof displayedTotal === "number" &&
+    Math.round(displayedTotal * 100) !== Math.round(priced.totalAmount * 100)
+  ) {
+    return { status: "price_changed", serverTotal: priced.totalAmount, previousTotal: displayedTotal };
+  }
+
+  // user_id comes from the server-side session only (null for guests).
+  const cookieStore = await cookies();
+  const supabase = createClient(cookieStore);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const p_order = {
+    user_id: user ? user.id : null,
+    customer_name: customer.name,
+    customer_phone: customer.phone,
+    customer_address: customer.address,
+    customer_city: customer.city,
+    customer_email: customer.email,
+    subtotal: priced.subtotal,
+    shipping_cost: priced.shippingCost,
+    total_amount: priced.totalAmount,
+    payment_method: customer.paymentMethod,
+  };
+
+  // One transaction: decrement stock for every item + insert the order.
+  const { data, error } = await supabaseAdmin.rpc("create_order", {
+    p_order,
+    p_items: priced.items,
+  });
+
+  if (error) {
+    const msg = error.message || "";
+    if (msg.includes("INSUFFICIENT_STOCK|")) {
+      const [, , name, left] = msg.slice(msg.indexOf("INSUFFICIENT_STOCK|")).split("|");
+      const remaining = Number.parseInt(left, 10);
+      return fail(
+        remaining > 0
+          ? `Only ${remaining} left of "${name}". Please reduce the quantity.`
+          : `"${name}" just went out of stock.`,
+        "stock"
+      );
+    }
+    if (msg.includes("PRODUCT_NOT_FOUND|")) {
+      return fail("A product in your cart is no longer available.", "productId");
+    }
+    console.error("placeOrder: create_order failed:", error.code, msg);
+    return fail("We couldn't place your order right now. Please try again.");
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row?.id) {
+    console.error("placeOrder: create_order returned no row");
+    return fail("We couldn't place your order right now. Please try again.");
+  }
+
+  revalidatePath("/admin/orders");
+  revalidatePath("/products");
+  revalidatePath("/");
+
+  redirect(`/payment/success?order_id=${row.id}`);
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

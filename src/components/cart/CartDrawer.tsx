@@ -1,6 +1,6 @@
 "use client";
 
-import { useCartStore, CartItem as CartItemType } from '@/stores/cart-store';
+import { useCartStore, cartLineKey, CartItem as CartItemType } from '@/stores/cart-store';
 import Image from 'next/image';
 import { X } from 'lucide-react';
 import Link from 'next/link';
@@ -45,7 +45,7 @@ function CartItem({ item, removeFromCart, updateQuantity }: CartItemProps) {
   console.log('colorName:', colorName, 'colorHex:', colorHex);
 
   return (
-    <li key={`${item.id}-${item.size}-${item.color}`} className="flex items-center gap-4">
+    <li className="flex items-center gap-4">
       <Image
         src={imageUrl}
         alt={item.name}
@@ -147,7 +147,7 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
             <ul className="space-y-6">
               {cartItems.map((item) => (
                 <CartItem
-                  key={`${item.id}-${item.size}-${item.color}`}
+                  key={cartLineKey(item)}
                   item={item}
                   removeFromCart={removeFromCart}
                   updateQuantity={updateQuantity}
