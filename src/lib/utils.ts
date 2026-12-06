@@ -6,9 +6,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export const ALLOWED_IMAGE_HOSTS = [
-  "images.ctfassets.net",
   "res.cloudinary.com",
-  "aura-perfume.vercel.app",
 ] as const;
 
 export const DEFAULT_PLACEHOLDER_IMAGE = "/images/placeholder.png";
