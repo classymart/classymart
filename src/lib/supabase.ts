@@ -1,8 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
+import { supabaseUrl as getUrl, supabaseAnonKey as getAnonKey, supabaseServiceRoleKey as getServiceRoleKey } from '@/lib/env';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const supabaseUrl = getUrl();
+const supabaseAnonKey = getAnonKey();
+const supabaseServiceRoleKey = getServiceRoleKey();
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 

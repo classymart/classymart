@@ -1,13 +1,7 @@
 import { v2 as cloudinary } from 'cloudinary';
+import { cloudinaryEnv } from '@/lib/env';
 
-try {
-  cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
-  });
-} catch (error) {
-  console.error('Error configuring Cloudinary:', error);
-}
+// Throws a clear error naming any missing CLOUDINARY_* variable.
+cloudinary.config(cloudinaryEnv());
 
 export default cloudinary;
