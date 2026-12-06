@@ -5,7 +5,13 @@ import {
   validateCustomer,
   normalizePhone,
   priceOrder,
+  ORDER_PAYMENT_METHOD,
 } from "../src/lib/orderPricing.ts";
+import {
+  orderStatusLabel,
+  isAdminSettableStatus,
+  paymentMethodLabel,
+} from "../src/lib/orderStatus.ts";
 
 const SHIRT = "11111111-1111-4111-8111-111111111111";
 const PANTS = "22222222-2222-4222-8222-222222222222";
@@ -78,13 +84,26 @@ check("too short rejected", normalizePhone("12345"), null);
 check("too long rejected", normalizePhone("1".repeat(20)), null);
 
 console.log("--- Customer / payment");
-const base = { firstName: " Rahim ", lastName: "Uddin", phone: "০১৭১২৩৪৫৬৭৮", address: "House 1", upazila: "Sadar", district: "Cumilla", email: "", paymentMethod: "cod" };
+const base = { firstName: " Rahim ", lastName: "Uddin", phone: "০১৭১২৩৪৫৬৭৮", address: "House 1", upazila: "Sadar", district: "Cumilla", email: "" };
 const c = validateCustomer(base);
 check("valid customer", c.ok && [c.customer.name, c.customer.phone, c.customer.address, c.customer.email], ["Rahim Uddin", "01712345678", "House 1, Sadar, Cumilla", null]);
-check("bkash (disabled) rejected", validateCustomer({ ...base, paymentMethod: "bkash" }).ok, false);
-check("unknown payment rejected", validateCustomer({ ...base, paymentMethod: "free" }).ok, false);
+check("client-sent paymentMethod is ignored", (() => {
+  const r = validateCustomer({ ...base, paymentMethod: "bkash" });
+  return r.ok && !("paymentMethod" in r.customer);
+})(), true);
+check("fixed payment method constant", ORDER_PAYMENT_METHOD, "manual_confirmation");
 check("missing name rejected", validateCustomer({ ...base, firstName: "", lastName: "" }).ok, false);
 check("overlong address rejected", validateCustomer({ ...base, address: "x".repeat(400) }).ok, false);
+
+console.log("--- Order status / payment labels");
+check("pending label", orderStatusLabel("pending"), "অপেক্ষমাণ");
+check("confirmed label", orderStatusLabel("confirmed"), "কনফার্মড");
+check("cancelled label", orderStatusLabel("cancelled"), "বাতিল");
+check("legacy shipped still labelled", orderStatusLabel("shipped"), "শিপড");
+check("unknown status falls back to raw, no throw", orderStatusLabel("weird"), "weird");
+check("null status does not throw", orderStatusLabel(null), "—");
+check("admin can set pending/confirmed/cancelled only", ["pending", "confirmed", "cancelled", "shipped", "delivered", "x"].map(isAdminSettableStatus), [true, true, true, false, false, false]);
+check("old payment methods get friendly labels", [paymentMethodLabel("cod"), paymentMethodLabel("manual_confirmation"), paymentMethodLabel("zzz")], ["ক্যাশ অন ডেলিভারি", "ফোনে কনফার্মেশন", "zzz"]);
 
 console.log(failed === 0 ? "\nALL PASSED" : `\n${failed} FAILED`);
 process.exit(failed === 0 ? 0 : 1);

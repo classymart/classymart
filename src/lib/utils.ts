@@ -5,14 +5,6 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export const mapStatusToCustomerFriendlyText = (status: string): string => {
-  if (status === 'pending') {
-    return 'Awaiting Confirmation';
-  }
-  // Capitalize other statuses for a cleaner look
-  return status.charAt(0).toUpperCase() + status.slice(1);
-};
-
 export const ALLOWED_IMAGE_HOSTS = [
   "images.ctfassets.net",
   "res.cloudinary.com",

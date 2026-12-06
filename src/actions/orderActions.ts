@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase";
 import { createClient } from "@/lib/supabase/server"; // Corrected import
 import { cookies } from "next/headers";
-import { validateCartLines, validateCustomer, priceOrder, type DbProduct } from "@/lib/orderPricing";
+import { validateCartLines, validateCustomer, priceOrder, ORDER_PAYMENT_METHOD, type DbProduct } from "@/lib/orderPricing";
 
 export type PlaceOrderResult =
   | { status: "error"; error: string; field?: string }
@@ -38,7 +38,6 @@ export async function placeOrder(
     upazila: formData.get("upazila"),
     district: formData.get("district"),
     email: formData.get("email"),
-    paymentMethod: formData.get("paymentMethod"),
   });
   if (!customerResult.ok) return fail(customerResult.error, customerResult.field);
   const { customer } = customerResult;
@@ -83,7 +82,7 @@ export async function placeOrder(
     subtotal: priced.subtotal,
     shipping_cost: priced.shippingCost,
     total_amount: priced.totalAmount,
-    payment_method: customer.paymentMethod,
+    payment_method: ORDER_PAYMENT_METHOD, // fixed by the server; any client value is ignored
   };
 
   // One transaction: decrement stock for every item + insert the order.

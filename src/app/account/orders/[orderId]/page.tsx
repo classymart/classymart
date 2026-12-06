@@ -4,7 +4,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { mapStatusToCustomerFriendlyText, sanitizeImageUrl } from "@/lib/utils";
+import { sanitizeImageUrl } from "@/lib/utils";
+import { orderStatusLabel, paymentMethodLabel } from "@/lib/orderStatus";
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +46,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         <div className="flex flex-row items-center justify-between gap-4 mb-2">
           <h1 className="text-3xl font-bold font-heading">Order Details</h1>
           <Badge className="dark:bg-primary dark:text-rich-black font-bold py-2 px-4 rounded-lg text-sm w-fit capitalize">
-            {mapStatusToCustomerFriendlyText(order.order_status)}
+            {orderStatusLabel(order.order_status)}
           </Badge>
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-muted-foreground">
@@ -153,11 +154,8 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
             {/* Payment Method */}
             <div className="border-t border-border pt-4">
               <h3 className="font-semibold text-foreground mb-3">Payment Method</h3>
-              <p className="text-sm text-muted-foreground capitalize">
-                {order.payment_method}
-              </p>
-              <p className="text-sm text-muted-foreground mt-1">
-                Status: <span className="capitalize">{order.payment_status}</span>
+              <p className="text-sm text-muted-foreground">
+                {paymentMethodLabel(order.payment_method)}
               </p>
             </div>
 

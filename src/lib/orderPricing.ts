@@ -14,16 +14,8 @@ export const MAX_QTY_PER_LINE = 10;
 
 export const MAX_CART_LINES = 50;
 
-export const PAYMENT_METHODS = [
-  { id: "cod", name: "Cash on Delivery", disabled: false },
-  { id: "bkash", name: "bKash", disabled: true },
-  { id: "nagad", name: "Nagad", disabled: true },
-] as const;
-
-/** Only enabled methods are accepted by the server. */
-export const ALLOWED_PAYMENT_METHODS: string[] = PAYMENT_METHODS.filter(
-  (m) => !m.disabled
-).map((m) => m.id);
+/** Fixed value: no online payment; the owner phones to confirm each order. */
+export const ORDER_PAYMENT_METHOD = "manual_confirmation";
 
 export function calculateShipping(_subtotal: number): number {
   return SHIPPING_FLAT;
@@ -99,7 +91,6 @@ export interface CustomerInfo {
   address: string;
   city: string;
   email: string | null;
-  paymentMethod: string;
 }
 
 function str(v: unknown): string {
@@ -114,7 +105,6 @@ export function validateCustomer(input: {
   upazila?: unknown;
   district?: unknown;
   email?: unknown;
-  paymentMethod?: unknown;
 }): Result<{ customer: CustomerInfo }> {
   const name = `${str(input.firstName)} ${str(input.lastName)}`.trim();
   if (!name) return { ok: false, error: "Please enter your name.", field: "name" };
@@ -141,12 +131,7 @@ export function validateCustomer(input: {
     email = rawEmail;
   }
 
-  const paymentMethod = typeof input.paymentMethod === "string" ? input.paymentMethod : "";
-  if (!ALLOWED_PAYMENT_METHODS.includes(paymentMethod)) {
-    return { ok: false, error: "This payment method is not available.", field: "paymentMethod" };
-  }
-
-  return { ok: true, customer: { name, phone, address, city, email, paymentMethod } };
+  return { ok: true, customer: { name, phone, address, city, email } };
 }
 
 // ---------------------------------------------------------------------------

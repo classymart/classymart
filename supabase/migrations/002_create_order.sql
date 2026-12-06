@@ -1,6 +1,6 @@
 -- =============================================================================
 -- 002_create_order.sql
--- Atomic order creation: decrement stock for every item AND insert the order
+-- 1) create_order: atomic order creation: decrement stock for every item AND insert the order
 -- in ONE transaction. If any item lacks stock the function raises, and Postgres
 -- rolls back every decrement made so far plus the (not yet made) insert.
 -- Safe to re-run (CREATE OR REPLACE; REVOKE/GRANT are idempotent).
@@ -65,8 +65,9 @@ BEGIN
   END LOOP;
 
   -- ---------------------------------------------------------------------------
-  -- 3. Insert the order. Explicit columns only; statuses are forced to
-  --    'pending' here regardless of what the caller put in p_order.
+  -- 3. Insert the order. Explicit columns only; payment_method is forced to
+  --    'manual_confirmation' and statuses to 'pending' here regardless of what
+  --    the caller put in p_order.
   --    order_number comes from the table's sequence default.
   -- ---------------------------------------------------------------------------
   RETURN QUERY
@@ -86,7 +87,7 @@ BEGIN
     (p_order->>'subtotal')::numeric,
     (p_order->>'shipping_cost')::numeric,
     (p_order->>'total_amount')::numeric,
-    p_order->>'payment_method',
+    'manual_confirmation',
     'pending',
     'pending'
   )
@@ -99,3 +100,78 @@ $$;
 -- -----------------------------------------------------------------------------
 REVOKE EXECUTE ON FUNCTION public.create_order(jsonb, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT  EXECUTE ON FUNCTION public.create_order(jsonb, jsonb) TO service_role;
+
+-- =============================================================================
+-- cancel_order_restock: cancel an order and return its items to stock, in ONE
+-- transaction. Called only by the admin server action (service role).
+-- Returns true if the order was cancelled now, false if it was already
+-- cancelled (no-op, so stock can never be restored twice).
+-- =============================================================================
+CREATE OR REPLACE FUNCTION public.cancel_order_restock(p_order_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+DECLARE
+  v_status text;
+  v_item   record;
+BEGIN
+  -- ---------------------------------------------------------------------------
+  -- 1. Lock the order row so two concurrent cancels (or a cancel and another
+  --    status change) are serialized. The second caller sees the new status.
+  -- ---------------------------------------------------------------------------
+  SELECT o.order_status INTO v_status
+    FROM public.orders AS o
+   WHERE o.id = p_order_id
+     FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'ORDER_NOT_FOUND|%', p_order_id;
+  END IF;
+
+  -- ---------------------------------------------------------------------------
+  -- 2. Already cancelled: do nothing (idempotent, never double-restock).
+  -- ---------------------------------------------------------------------------
+  IF v_status = 'cancelled' THEN
+    RETURN false;
+  END IF;
+
+  -- ---------------------------------------------------------------------------
+  -- 3. Add each item's quantity back to its product. Quantities are summed per
+  --    product and processed in id order (same lock order as create_order, so
+  --    no deadlocks). Items are matched on the id TEXT, never cast to uuid:
+  --    old orders store Contentful ids that are not uuids. Products that no
+  --    longer exist (deleted) simply match no row and are skipped.
+  -- ---------------------------------------------------------------------------
+  FOR v_item IN
+    SELECT i->>'id' AS product_id,
+           SUM(COALESCE(NULLIF(i->>'quantity', '')::integer, 0))::integer AS qty
+      FROM public.orders AS o,
+           jsonb_array_elements(o.ordered_products) AS i
+     WHERE o.id = p_order_id
+       AND jsonb_typeof(o.ordered_products) = 'array'
+     GROUP BY i->>'id'
+     ORDER BY i->>'id'
+  LOOP
+    IF v_item.qty > 0 THEN
+      UPDATE public.products AS p
+         SET stock = p.stock + v_item.qty
+       WHERE p.id::text = v_item.product_id;
+    END IF;
+  END LOOP;
+
+  -- ---------------------------------------------------------------------------
+  -- 4. Mark the order cancelled (final).
+  -- ---------------------------------------------------------------------------
+  UPDATE public.orders AS o
+     SET order_status = 'cancelled'
+   WHERE o.id = p_order_id;
+
+  RETURN true;
+END;
+$$;
+
+-- Only the server (service role) may call this; block direct client RPC.
+REVOKE EXECUTE ON FUNCTION public.cancel_order_restock(uuid) FROM PUBLIC, anon, authenticated;
+GRANT  EXECUTE ON FUNCTION public.cancel_order_restock(uuid) TO service_role;

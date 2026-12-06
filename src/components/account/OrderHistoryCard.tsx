@@ -1,4 +1,4 @@
-import { mapStatusToCustomerFriendlyText } from "@/lib/utils";
+import { orderStatusLabel } from "@/lib/orderStatus";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { ChevronRight } from "lucide-react";
@@ -61,7 +61,7 @@ export function OrderHistoryCard({ order }: OrderHistoryCardProps) {
         </div>
         <div className="flex items-center gap-3">
           <Badge className="dark:bg-primary dark:text-rich-black font-bold py-2 px-4 rounded-lg text-sm">
-            {mapStatusToCustomerFriendlyText(order.order_status)}
+            {orderStatusLabel(order.order_status)}
           </Badge>
         </div>
       </div>

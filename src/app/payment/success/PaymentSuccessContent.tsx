@@ -56,19 +56,12 @@ export default function PaymentSuccessContent() {
           <div className="flex justify-center mb-4">
             <CheckCircle className="w-16 h-16 text-amber-500" />
           </div>
-          <h1 className="font-heading text-3xl dark:text-soft-white mb-2">
-            Thank You! Your Order is Received.
-          </h1>
-          <p className="text-muted-gold/80 font-sans text-base mb-4">
-            Your order is <span className="text-amber-400 font-semibold">awaiting confirmation</span>. Our representative will call you shortly to verify and confirm your order.
-          </p>
-          <p className="text-muted-foreground/70 text-sm font-sans">
-            Thank you for your patience! 🙏
-          </p>
-          {orderData?.order_number && (
-            <p className="text-muted-foreground mt-4">
-              Your Order Number: <span className="font-bold text-foreground text-xl">#{orderData.order_number}</span>
+          {orderData?.order_number ? (
+            <p className="font-sans text-lg leading-relaxed text-foreground">
+              {`আপনার অর্ডার গ্রহণ করা হয়েছে। অর্ডার নম্বর: #${orderData.order_number}। আমরা শিগগিরই আপনাকে ফোন করে অর্ডার কনফার্ম করব। এখনই কোনো টাকা পাঠাতে হবে না।`}
             </p>
+          ) : (
+            <p className="text-muted-foreground">{loading ? 'Loading...' : ''}</p>
           )}
         </div>
 

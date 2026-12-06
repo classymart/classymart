@@ -6,7 +6,6 @@ import { calculateShipping } from "@/lib/orderPricing";
 import Image from "next/image";
 
 import { placeOrder } from "@/actions/orderActions";
-import { PaymentMethodSelector } from "@/components/checkout/PaymentMethodSelector";
 import { CheckoutSubmitButton } from "@/components/checkout/CheckoutSubmitButton";
 import { CheckoutPageLayout } from "@/components/checkout/CheckoutPageLayout";
 import { sanitizeImageUrl } from "@/lib/utils";
@@ -33,7 +32,6 @@ export default function CheckoutPage() {
     district: "",
     upazila: "",
   });
-  const [paymentMethod, setPaymentMethod] = useState('cod');
   const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
@@ -237,14 +235,6 @@ export default function CheckoutPage() {
               </div>
 
             </div>
-            <div className="mt-12">
-              <h2 className="font-heading text-2xl dark:text-soft-white mb-6">
-                Payment Method
-              </h2>
-              <input type="hidden" name="paymentMethod" value={paymentMethod} />
-              <PaymentMethodSelector onPaymentMethodChange={setPaymentMethod} />
-            </div>
-
             <div className="mt-12 space-y-4">
               {orderError && (
                 <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-400 font-sans">
