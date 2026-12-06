@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth/requireAdmin";
-import { getAllFeaturedOffers } from "@/lib/contentful";
+import { getAllFeaturedOffers } from "@/lib/catalog";
 
 export async function GET() {
   const auth = await requireAdminApi();

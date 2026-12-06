@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import cloudinary from "@/lib/cloudinary";
-import { contentfulManagementClient } from "@/lib/contentful";
+import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAction } from "@/lib/auth/requireAdmin";
 
 // Helper function to upload an image to Cloudinary
@@ -48,30 +48,19 @@ export async function createOrUpdateOffer(prevState: any, formData: FormData) {
       imageUrl = await uploadImage(imageFile);
     }
 
-    const fields = {
-      title: { "en-US": data.title },
-      ctaButtonText: { "en-US": data.ctaButtonText },
-      ctaLink: { "en-US": data.ctaLink },
-      image: { "en-US": imageUrl },
+    const row = {
+      title: data.title,
+      cta_button_text: data.ctaButtonText,
+      cta_link: data.ctaLink,
+      image: imageUrl,
     };
 
-    const space = await contentfulManagementClient.getSpace(
-      process.env.CONTENTFUL_SPACE_ID!
-    );
-    const environment = await space.getEnvironment("master");
-
     if (offerId) {
-      const entry = await environment.getEntry(offerId);
-      entry.fields = fields;
-      const updatedEntry = await entry.update();
-      if (updatedEntry.isPublished()) {
-        await updatedEntry.publish();
-      }
+      const { error } = await supabaseAdmin.from("featured_offers").update(row).eq("id", offerId);
+      if (error) throw error;
     } else {
-      const newEntry = await environment.createEntry("featuredOffer", {
-        fields,
-      });
-      await newEntry.publish();
+      const { error } = await supabaseAdmin.from("featured_offers").insert(row);
+      if (error) throw error;
     }
 
     revalidatePath("/");
@@ -79,10 +68,7 @@ export async function createOrUpdateOffer(prevState: any, formData: FormData) {
 
     return { success: true, message: "Offer saved successfully!" };
   } catch (error: any) {
-    console.error("Contentful API Error:", error);
-    if (error.sys?.id === 'ValidationFailed' || error.name === 'ValidationFailed') {
-      return { error: "Save failed. Please ensure all required fields in Contentful have valid content." };
-    }
+    console.error("Offer save error:", error);
     return { error: error.message || "Failed to save offer. Please check server logs." };
   }
 }
@@ -94,12 +80,8 @@ export async function deleteOffer(prevState: any, formData: FormData) {
   const offerId = formData.get("offerId") as string;
 
   try {
-    const space = await contentfulManagementClient.getSpace(process.env.CONTENTFUL_SPACE_ID!);
-    const environment = await space.getEnvironment("master");
-
-    const entry = await environment.getEntry(offerId);
-    await entry.unpublish();
-    await entry.delete();
+    const { error } = await supabaseAdmin.from("featured_offers").delete().eq("id", offerId);
+    if (error) throw error;
 
     // Revalidate paths after successful deletion
     revalidatePath("/");

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getProductBySlug } from '@/lib/contentful';
+import { getProductBySlug } from '@/lib/catalog';
 import { ProductPageClient } from '@/components/products/ProductPageClient';
 
 export const revalidate = 60; // ISR: Revalidate every 60 seconds

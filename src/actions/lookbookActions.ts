@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import cloudinary from "@/lib/cloudinary";
-import { contentfulManagementClient, contentfulClient } from "@/lib/contentful"; // Import contentfulClient for getLookbookData
+import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAction } from "@/lib/auth/requireAdmin";
 
 // Helper function to upload an image to Cloudinary (re-using from offerActions)
@@ -43,40 +43,27 @@ export async function updateLookbook(prevState: any, formData: FormData) {
       imageUrl = currentImageUrl;
     }
 
-    const space = await contentfulManagementClient.getSpace(
-      process.env.CONTENTFUL_SPACE_ID!
+    // The lookbook is a single-row table: "singleton" is always true and UNIQUE,
+    // so upserting on it creates the row the first time and updates it afterwards.
+    const { error } = await supabaseAdmin.from("lookbook").upsert(
+      {
+        singleton: true,
+        title,
+        subtitle,
+        cta_button_text: ctaButtonText,
+        cta_link: ctaLink,
+        background_image: imageUrl || null,
+      },
+      { onConflict: "singleton" }
     );
-    const environment = await space.getEnvironment("master");
-
-    // Fetch the single lookbook entry
-    const entries = await contentfulClient.getEntries({
-      content_type: "lookbook",
-      limit: 1,
-    });
-
-    if (!entries.items || entries.items.length === 0) {
-      return { error: "No Lookbook entry found in Contentful. Please create one." };
-    }
-
-    const lookbookEntryId = entries.items[0].sys.id;
-    const entry = await environment.getEntry(lookbookEntryId);
-
-    entry.fields.title["en-US"] = title;
-    entry.fields.subtitle["en-US"] = subtitle;
-    entry.fields.ctaButtonText["en-US"] = ctaButtonText;
-    entry.fields.ctaLink["en-US"] = ctaLink;
-    entry.fields.backgroundImage["en-US"] = imageUrl; // Assuming backgroundImage is localized
-
-    // Correct update/publish sequence
-    const updatedEntry = await entry.update(); // Save the draft and get the NEW version
-    await updatedEntry.publish(); // Publish using the NEW version
+    if (error) throw error;
 
     revalidatePath("/");
     revalidatePath("/admin/homepage/lookbook");
 
     return { success: true, message: "Lookbook updated successfully!" };
   } catch (error: any) {
-    console.error("Contentful API Error:", error);
+    console.error("Lookbook save error:", error);
     return { error: error.message || "Failed to update lookbook. Please check server logs." };
   }
 }

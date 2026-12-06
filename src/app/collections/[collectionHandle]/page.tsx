@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { getProductsByCollection } from '@/lib/contentful';
+import { getProductsByCollection } from '@/lib/catalog';
 import { CollectionPageClient } from '@/components/collections/CollectionPageClient';
 
 export const revalidate = 60; // ISR: Revalidate every 60 seconds

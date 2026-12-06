@@ -25,7 +25,7 @@ export function LookbookFormClient({ initialLookbook }: LookbookFormClientProps)
   const [state, formAction] = useFormState(updateLookbook, initialState);
   const router = useRouter();
   const [previewUrl, setPreviewUrl] = useState<string | null>(
-    initialLookbook?.fields.backgroundImage || null
+    initialLookbook?.backgroundImage || null
   );
 
   useEffect(() => {
@@ -51,15 +51,8 @@ export function LookbookFormClient({ initialLookbook }: LookbookFormClientProps)
       {initialLookbook && (
         <input
           type="hidden"
-          name="lookbookEntryId"
-          value={initialLookbook.sys.id}
-        />
-      )}
-      {initialLookbook && (
-        <input
-          type="hidden"
           name="currentImageUrl"
-          value={initialLookbook.fields.backgroundImage}
+          value={initialLookbook.backgroundImage ?? ""}
         />
       )}
       <div className="flex flex-col space-y-2">
@@ -67,7 +60,7 @@ export function LookbookFormClient({ initialLookbook }: LookbookFormClientProps)
         <AdminInput
           id="title"
           name="title"
-          defaultValue={initialLookbook?.fields.title}
+          defaultValue={initialLookbook?.title}
           required
         />
       </div>
@@ -76,7 +69,7 @@ export function LookbookFormClient({ initialLookbook }: LookbookFormClientProps)
         <AdminInput
           id="subtitle"
           name="subtitle"
-          defaultValue={initialLookbook?.fields.subtitle}
+          defaultValue={initialLookbook?.subtitle}
           required
         />
       </div>
@@ -85,7 +78,7 @@ export function LookbookFormClient({ initialLookbook }: LookbookFormClientProps)
         <AdminInput
           id="ctaButtonText"
           name="ctaButtonText"
-          defaultValue={initialLookbook?.fields.ctaButtonText}
+          defaultValue={initialLookbook?.ctaButtonText}
           required
         />
       </div>
@@ -94,7 +87,7 @@ export function LookbookFormClient({ initialLookbook }: LookbookFormClientProps)
         <AdminInput
           id="ctaLink"
           name="ctaLink"
-          defaultValue={initialLookbook?.fields.ctaLink}
+          defaultValue={initialLookbook?.ctaLink}
           required
         />
       </div>

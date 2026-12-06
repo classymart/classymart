@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import cloudinary from "@/lib/cloudinary";
-import { contentfulManagementClient } from "@/lib/contentful";
+import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAction } from "@/lib/auth/requireAdmin";
 
 // Helper function to upload an image to Cloudinary
@@ -50,28 +50,14 @@ export async function createOrUpdateSocialPost(prevState: any, formData: FormDat
       return { error: "Image is required. Please upload an image." };
     }
 
-    const fields = {
-      image: { "en-US": imageUrl },
-      postLink: { "en-US": data.postLink },
-    };
-
-    const space = await contentfulManagementClient.getSpace(
-      process.env.CONTENTFUL_SPACE_ID!
-    );
-    const environment = await space.getEnvironment("master");
+    const row = { image: imageUrl, post_link: data.postLink };
 
     if (postId) {
-      const entry = await environment.getEntry(postId);
-      entry.fields = fields;
-      const updatedEntry = await entry.update();
-      if (updatedEntry.isPublished()) {
-        await updatedEntry.publish();
-      }
+      const { error } = await supabaseAdmin.from("social_posts").update(row).eq("id", postId);
+      if (error) throw error;
     } else {
-      const newEntry = await environment.createEntry("socialPost", {
-        fields,
-      });
-      await newEntry.publish();
+      const { error } = await supabaseAdmin.from("social_posts").insert(row);
+      if (error) throw error;
     }
 
     revalidatePath("/");
@@ -79,10 +65,7 @@ export async function createOrUpdateSocialPost(prevState: any, formData: FormDat
 
     return { success: true, message: "Social post saved successfully!" };
   } catch (error: any) {
-    console.error("Contentful API Error:", error);
-    if (error.sys?.id === 'ValidationFailed' || error.name === 'ValidationFailed') {
-      return { error: "Save failed. Please ensure all required fields in Contentful have valid content." };
-    }
+    console.error("Social post save error:", error);
     return { error: error.message || "Failed to save social post. Please check server logs." };
   }
 }
@@ -94,12 +77,8 @@ export async function deleteSocialPost(prevState: any, formData: FormData) {
   const postId = formData.get("postId") as string;
 
   try {
-    const space = await contentfulManagementClient.getSpace(process.env.CONTENTFUL_SPACE_ID!);
-    const environment = await space.getEnvironment("master");
-
-    const entry = await environment.getEntry(postId);
-    await entry.unpublish();
-    await entry.delete();
+    const { error } = await supabaseAdmin.from("social_posts").delete().eq("id", postId);
+    if (error) throw error;
 
     // Revalidate paths after successful deletion
     revalidatePath("/");

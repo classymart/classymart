@@ -1,4 +1,4 @@
-import { getProductsByCollection } from '@/lib/contentful';
+import { getProductsByCollection } from '@/lib/catalog';
 import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';

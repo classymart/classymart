@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { getAllFeaturedOffers } from "@/lib/contentful";
+import { getAllFeaturedOffers } from "@/lib/catalog";
 import { OffersClientList } from "./OffersClientList";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";

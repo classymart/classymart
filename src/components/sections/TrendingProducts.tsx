@@ -1,7 +1,7 @@
 import { ProductCard } from "@/components/products/ProductCard";
 import { Product } from "@/types/product";
 
-// TODO: Fetch trending products from Contentful
+// TODO: Fetch trending products from the catalog
 const trendingProducts: Product[] = [];
 
 /**

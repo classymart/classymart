@@ -42,21 +42,16 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
   }, [state, router]);
 
   useEffect(() => {
-    if (product && product.fields) {
-      // New Cloudinary-based shape: mainImage is a string URL, galleryImages is an array of string URLs
-      if (product.fields.mainImage) {
-        // mainImage is now a direct string URL
-        setMainImagePreview(product.fields.mainImage as string);
+    if (product) {
+      // product is the flat products row (snake_case columns)
+      if (product.main_image) {
+        setMainImagePreview(product.main_image as string);
       }
-      if (
-        product.fields.galleryImages &&
-        Array.isArray(product.fields.galleryImages)
-      ) {
-        // galleryImages is now an array of string URLs
-        setGalleryPreviews(product.fields.galleryImages as string[]);
+      if (Array.isArray(product.gallery_images)) {
+        setGalleryPreviews(product.gallery_images as string[]);
       }
-      if (product.fields.colorSwatches) {
-        setColorSwatches(product.fields.colorSwatches);
+      if (Array.isArray(product.color_swatches)) {
+        setColorSwatches(product.color_swatches);
       }
     } else {
       setMainImagePreview(null);
@@ -88,12 +83,19 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
         {product ? "Edit Product" : "Add New Product"}
       </h1>
       <form
-        key={product?.sys?.id || "new-product"}
+        key={product?.id || "new-product"}
         action={formAction}
         className="space-y-4"
       >
         {product && (
-          <input type="hidden" name="productId" value={product.sys.id} />
+          <input type="hidden" name="productId" value={product.id} />
+        )}
+        {product && (
+          <input
+            type="hidden"
+            name="currentGalleryImageUrls"
+            value={JSON.stringify(product.gallery_images ?? [])}
+          />
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -103,7 +105,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
               id="name"
               name="name"
               placeholder="e.g., Premium Tailored Formal Pant"
-              defaultValue={product?.fields.name || ""}
+              defaultValue={product?.name || ""}
               required
             />
           </div>
@@ -116,7 +118,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
               step="1"
               min="0"
               placeholder="e.g., 1200"
-              defaultValue={product?.fields.price?.toString() || ""}
+              defaultValue={product?.price?.toString() || ""}
               required
             />
           </div>
@@ -129,7 +131,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
               step="1"
               min="0"
               placeholder="e.g., 1500 (for showing discount)"
-              defaultValue={product?.fields.originalPrice?.toString() || ""}
+              defaultValue={product?.original_price?.toString() || ""}
             />
           </div>
           <div>
@@ -137,7 +139,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
             <select
               id="category"
               name="category"
-              defaultValue={product?.fields.category || ""}
+              defaultValue={product?.category || ""}
               required
               className="p-3 bg-white/10 text-foreground border border-muted-gold/20 rounded-lg backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-primary font-heading w-full text-sm"
             >
@@ -154,7 +156,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
               id="subcategory"
               name="subcategory"
               placeholder="e.g., Formal, Casual, Slim Fit"
-              defaultValue={product?.fields.subcategory || ""}
+              defaultValue={product?.subcategory || ""}
             />
           </div>
           <div>
@@ -166,7 +168,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
               step="1"
               min="0"
               placeholder="e.g., 100"
-              defaultValue={product?.fields.stock?.toString() || ""}
+              defaultValue={product?.stock?.toString() || ""}
               required
             />
           </div>
@@ -176,7 +178,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
               id="sizes"
               name="sizes"
               placeholder="e.g., M, L, XL, XXL"
-              defaultValue={product?.fields.sizes?.join(", ") || ""}
+              defaultValue={product?.sizes?.join(", ") || ""}
             />
           </div>
 
@@ -197,7 +199,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
               id="shortDescription"
               name="shortDescription"
               placeholder="Brief summary (max 256 characters)"
-              defaultValue={product?.fields.shortDescription || ""}
+              defaultValue={product?.short_description || ""}
             />
           </div>
           <div className="mb-4">
@@ -206,7 +208,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
               id="longDescription"
               name="longDescription"
               placeholder="Detailed product description including features, benefits, and unique selling points..."
-              defaultValue={product?.fields.longDescription || ""}
+              defaultValue={product?.long_description || ""}
               rows={5}
             />
           </div>
@@ -216,7 +218,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
               id="sizingAndFit"
               name="sizingAndFit"
               placeholder="e.g., Slim fit, true to size."
-              defaultValue={product?.fields.sizingAndFit || ""}
+              defaultValue={product?.sizing_and_fit || ""}
               rows={5}
             />
           </div>
@@ -226,7 +228,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
               id="materialsAndCare"
               name="materialsAndCare"
               placeholder="e.g., 100% Premium Cotton. Machine wash cold. Tumble dry low."
-              defaultValue={product?.fields.materialsAndCare || ""}
+              defaultValue={product?.materials_and_care || ""}
               rows={5}
             />
           </div>
@@ -249,7 +251,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
                 <input
                   type="hidden"
                   name="currentMainImageUrl"
-                  value={product?.fields.mainImage || ""}
+                  value={product?.main_image || ""}
                 />
               </div>
             )}
@@ -284,7 +286,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
                 id="isFeatured"
                 name="isFeatured"
                 type="checkbox"
-                defaultChecked={product?.fields.isFeatured || false}
+                defaultChecked={product?.is_featured || false}
               />
             </div>
             <div className="flex items-center mt-4">
@@ -295,7 +297,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
                 id="displayOnHomepage"
                 name="displayOnHomepage"
                 type="checkbox"
-                defaultChecked={product?.fields.displayOnHomepage || false}
+                defaultChecked={product?.display_on_homepage || false}
               />
             </div>
           </div>
@@ -308,7 +310,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
                 type="number"
                 step="0.1"
                 placeholder="e.g., 4.5"
-                defaultValue={product?.fields.rating?.toString() || ""}
+                defaultValue={product?.rating?.toString() || ""}
               />
             </div>
             <div className="col-span-1">
@@ -320,7 +322,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product }) => {
                 step="1"
                 min="0"
                 placeholder="e.g., 100"
-                defaultValue={product?.fields.reviewCount?.toString() || ""}
+                defaultValue={product?.review_count?.toString() || ""}
               />
             </div>
           </div>

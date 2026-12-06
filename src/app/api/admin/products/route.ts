@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth/requireAdmin";
-import { getAllProducts } from "@/lib/contentful";
+import { getAllProducts } from "@/lib/catalog";
 
 export const dynamic = 'force-dynamic';
 

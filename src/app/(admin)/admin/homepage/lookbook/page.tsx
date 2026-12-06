@@ -1,4 +1,4 @@
-import { getLookbookData } from "@/lib/contentful";
+import { getLookbookData } from "@/lib/catalog";
 import { LookbookFormClient } from "./LookbookFormClient";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
@@ -33,11 +33,10 @@ export default async function LookbookPage() {
   return (
     <div className="container mx-auto p-4">
       <h1 className="text-2xl font-bold mb-4">Manage Lookbook</h1>
-      {lookbookData ? (
-        <LookbookFormClient initialLookbook={lookbookData} />
-      ) : (
-        <p>No Lookbook entry found. Please create one in Contentful.</p>
+      {!lookbookData && (
+        <p className="mb-4 text-sm text-gray-500">No lookbook yet. Fill in the form to create it.</p>
       )}
+      <LookbookFormClient initialLookbook={lookbookData} />
     </div>
   );
 }

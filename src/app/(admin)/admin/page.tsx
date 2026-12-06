@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { CreditCard, Package, ShoppingCart } from "lucide-react";
 import Link from "next/link";
-import { getAllProducts } from "@/lib/contentful";
+import { getAllProducts } from "@/lib/catalog";
 
 export default async function AdminPage() {
   const cookieStore = await cookies();

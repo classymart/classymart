@@ -1,4 +1,4 @@
-import { getFeaturedOfferById } from "@/lib/contentful";
+import { getFeaturedOfferById } from "@/lib/catalog";
 import { OfferFormClient } from "./OfferFormClient";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";

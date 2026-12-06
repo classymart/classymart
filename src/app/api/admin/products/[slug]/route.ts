@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth/requireAdmin";
-import { getProductBySlugRaw } from "@/lib/contentful";
+import { getProductBySlugRow } from "@/lib/catalog";
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +24,7 @@ export async function GET(
     }
 
     // Fetch existing product
-    const product = await getProductBySlugRaw(slug);
+    const product = await getProductBySlugRow(slug);
 
     if (!product) {
       return NextResponse.json(

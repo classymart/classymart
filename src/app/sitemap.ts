@@ -1,5 +1,5 @@
 import { MetadataRoute } from 'next';
-import { getAllProducts } from '@/lib/contentful';
+import { getAllProducts } from '@/lib/catalog';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://classymart2024.com';

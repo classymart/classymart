@@ -25,7 +25,7 @@ export function LookbookForm({ initialData }: LookbookFormProps) {
   const [state, formAction] = useFormState(updateLookbook, initialState);
   const router = useRouter();
   const [previewUrl, setPreviewUrl] = useState<string | null>(
-    initialData?.fields.backgroundImage || null
+    initialData?.backgroundImage || null
   );
 
   useEffect(() => {
@@ -48,22 +48,21 @@ export function LookbookForm({ initialData }: LookbookFormProps) {
 
   return (
     <form action={formAction} className="space-y-4">
-      {initialData && <input type="hidden" name="entryId" value={initialData.sys.id} />}
       <div className="space-y-2">
         <Label htmlFor="title">Title</Label>
-        <AdminInput id="title" name="title" defaultValue={initialData?.fields.title || ""} required />
+        <AdminInput id="title" name="title" defaultValue={initialData?.title || ""} required />
       </div>
       <div className="space-y-2">
         <Label htmlFor="subtitle">Subtitle</Label>
-        <AdminInput id="subtitle" name="subtitle" defaultValue={initialData?.fields.subtitle || ""} required />
+        <AdminInput id="subtitle" name="subtitle" defaultValue={initialData?.subtitle || ""} required />
       </div>
       <div className="space-y-2">
         <Label htmlFor="ctaButtonText">Button Text</Label>
-        <AdminInput id="ctaButtonText" name="ctaButtonText" defaultValue={initialData?.fields.ctaButtonText || ""} required />
+        <AdminInput id="ctaButtonText" name="ctaButtonText" defaultValue={initialData?.ctaButtonText || ""} required />
       </div>
       <div className="space-y-2">
         <Label htmlFor="ctaLink">Button Link</Label>
-        <AdminInput id="ctaLink" name="ctaLink" defaultValue={initialData?.fields.ctaLink || ""} required />
+        <AdminInput id="ctaLink" name="ctaLink" defaultValue={initialData?.ctaLink || ""} required />
       </div>
       <div className="space-y-2">
         <Label htmlFor="backgroundImage">Background Image</Label>

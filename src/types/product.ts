@@ -19,6 +19,7 @@ export interface Product {
   materialsAndCare?: string;
   stock: number;
   isFeatured?: boolean;
+  displayOnHomepage?: boolean;
   rating?: number;
   reviewCount?: number;
   salePercentage?: number;

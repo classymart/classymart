@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { getAllSocialPosts } from "@/lib/contentful";
+import { getAllSocialPosts } from "@/lib/catalog";
 import { SocialPostsClientList } from "./SocialPostsClientList";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";

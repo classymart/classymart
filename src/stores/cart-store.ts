@@ -79,6 +79,10 @@ export const useCartStore = create<CartState>()(
     }),
     {
       name: 'classy-mart-cart',
+      // v2: product ids changed from Contentful ids to Supabase uuids, so carts
+      // persisted by older versions are discarded.
+      version: 2,
+      migrate: () => ({ cartItems: [] }),
     }
   )
 );

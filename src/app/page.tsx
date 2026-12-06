@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 };
 
 import { Suspense } from 'react';
-import { getFeaturedProducts, getAllFeaturedOffers, getLookbookData, getJustForYouProducts, getAllSocialPosts } from '@/lib/contentful';
+import { getFeaturedProducts, getAllFeaturedOffers, getLookbookData, getJustForYouProducts, getAllSocialPosts } from '@/lib/catalog';
 import { HeroSection } from '@/components/homepage/HeroSection';
 import { FeaturedOffers } from '@/components/homepage/FeaturedOffers';
 import FeaturedCategories from '@/components/homepage/FeaturedCategories';

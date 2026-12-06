@@ -1,4 +1,4 @@
-import { getSocialPostById } from "@/lib/contentful";
+import { getSocialPostById } from "@/lib/catalog";
 import { SocialPostFormClient } from "./SocialPostFormClient";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
