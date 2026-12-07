@@ -34,7 +34,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
             src={mainImage}
             alt={name || "Product Image"}
             fill
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
+            sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
             className={`object-cover transition-all duration-300 ${hasHoverImage ? 'lg:group-hover:scale-105 lg:group-hover:opacity-0' : ''}`}
           />
           {/* Hover Image (Desktop Only) */}
@@ -43,7 +43,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
               src={hoverImage}
               alt={`${name || "Product Image"} - Hover`}
               fill
-              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
+              sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
               className="absolute left-0 top-0 object-cover opacity-0 transition-all duration-300 lg:group-hover:scale-105 lg:group-hover:opacity-100"
             />
           )}
