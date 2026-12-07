@@ -1,5 +1,5 @@
 import { MetadataRoute } from 'next';
-import { getAllProducts } from '@/lib/catalog';
+import { getActiveCategories, getAllProducts } from '@/lib/catalog';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://classymart2024.com';
@@ -13,7 +13,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   // Collection slugs based on your product categories
-  const collections = ['all', 't-shirts', 'shirts', 'pants', 'panjabis', 'jackets', 'hoodies', 'accessories'];
+  const categories = await getActiveCategories();
+  const collections = ['all', ...categories.map((c) => c.slug)];
   const collectionUrls = collections.map(handle => ({
     url: `${baseUrl}/collections/${handle}`,
     lastModified: new Date(),

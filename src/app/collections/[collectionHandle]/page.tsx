@@ -1,98 +1,138 @@
-import type { Metadata } from 'next';
-import { getProductsByCollection } from '@/lib/catalog';
-import { CollectionPageClient } from '@/components/collections/CollectionPageClient';
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  COLLECTION_PAGE_SIZE,
+  getActiveCategories,
+  getCategoryBySlug,
+  getCollectionPage,
+  getSizeFacets,
+} from "@/lib/catalog";
+import {
+  hasActiveFilters,
+  parseCollectionQuery,
+  toQueryString,
+} from "@/lib/collectionQuery";
+import { ProductGrid } from "@/components/collections/ProductGrid";
+import { CollectionShell } from "@/components/collections/CollectionShell";
+import { Pagination } from "@/components/collections/Pagination";
+import { CategoryPillLinks } from "@/components/shared/CategoryPillLinks";
 
-export const revalidate = 60; // ISR: Revalidate every 60 seconds
+// This page reads searchParams, so it renders per request. The database reads
+// inside getCollectionPage / getSizeFacets / getActiveCategories are cached
+// (60 s, tagged), so repeated views do not hit Supabase every time.
+
+type SearchParams = Record<string, string | string[] | undefined>;
 
 interface CollectionPageProps {
-  params: {
-    collectionHandle: string;
-  };
+  params: { collectionHandle: string };
+  searchParams: SearchParams;
 }
 
-// Category configuration for metadata
-const COLLECTION_INFO: Record<string, { name: string; description: string }> = {
-  all: {
-    name: 'All Products',
-    description: 'Browse our complete collection of premium men\'s clothing. From casual wear to formal attire, find everything you need at Classy Mart.',
-  },
-  't-shirts': {
-    name: 'T-Shirts Collection',
-    description: 'Discover our premium collection of men\'s t-shirts. Comfortable, stylish, and made with quality materials. Shop polo t-shirts, graphic tees, and more.',
-  },
-  shirts: {
-    name: 'Shirts Collection',
-    description: 'Explore our exclusive range of men\'s shirts. From casual to formal, find the perfect shirt for any occasion. Premium quality guaranteed.',
-  },
-  pants: {
-    name: 'Pants Collection',
-    description: 'Shop our collection of men\'s pants. Formal trousers, casual chinos, and comfortable everyday wear. Quality fabrics and perfect fit.',
-  },
-  panjabis: {
-    name: 'Panjabis Collection',
-    description: 'Traditional and modern panjabis for men. Perfect for festivals, weddings, and special occasions. Authentic designs with premium quality.',
-  },
-  jackets: {
-    name: 'Jackets Collection',
-    description: 'Stay stylish with our men\'s jacket collection. From casual to formal, find the perfect outerwear for any season.',
-  },
-  hoodies: {
-    name: 'Hoodies Collection',
-    description: 'Comfortable and trendy hoodies for men. Perfect for casual wear and layering. Premium quality materials.',
-  },
-  accessories: {
-    name: 'Accessories Collection',
-    description: 'Complete your look with our range of men\'s accessories. Quality products to complement your style.',
-  },
+const DESCRIPTIONS: Record<string, string> = {
+  all: "Browse our complete collection of premium men's clothing. From casual wear to formal attire, find everything you need at Classy Mart.",
+  "t-shirts":
+    "Discover our premium collection of men's t-shirts. Comfortable, stylish, and made with quality materials.",
+  shirts:
+    "Explore our exclusive range of men's shirts. From casual to formal, find the perfect shirt for any occasion.",
+  pants: "Shop our collection of men's pants. Formal trousers, casual chinos, and comfortable everyday wear.",
+  panjabis:
+    "Traditional and modern panjabis for men. Perfect for festivals, weddings, and special occasions.",
 };
 
-export async function generateMetadata({ params }: CollectionPageProps): Promise<Metadata> {
+async function resolveTitle(handle: string): Promise<{ name: string; known: boolean }> {
+  if (handle === "all") return { name: "All Products", known: true };
+  const category = await getCategoryBySlug(handle);
+  if (!category || !category.isActive) return { name: "", known: false };
+  return { name: category.name, known: true };
+}
+
+export async function generateMetadata({ params, searchParams }: CollectionPageProps): Promise<Metadata> {
   const handle = params.collectionHandle;
-  const info = COLLECTION_INFO[handle] || {
-    name: `${handle.charAt(0).toUpperCase() + handle.slice(1)} Collection`,
-    description: `Shop our exclusive collection of premium ${handle} for men at Classy Mart. Online shopping in Bangladesh with cash on delivery.`,
-  };
+  const { name, known } = await resolveTitle(handle);
+  if (!known) return { title: "Collection not found", robots: { index: false } };
+
+  const description =
+    DESCRIPTIONS[handle] ??
+    `Shop our exclusive collection of premium ${name.toLowerCase()} for men at Classy Mart. Online shopping in Bangladesh with cash on delivery.`;
+  const filtered = Object.keys(searchParams).length > 0;
 
   return {
-    title: info.name,
-    description: info.description,
-    keywords: [
-      handle,
-      'mens fashion',
-      'Bangladesh',
-      'online shopping',
-      'Classy Mart',
-      'premium clothing',
-      'buy online BD',
-      'cash on delivery',
-    ],
+    title: handle === "all" ? name : `${name} Collection`,
+    description,
+    // Filtered/sorted/paged URLs are for people, not for search engines.
+    robots: filtered ? { index: false, follow: true } : undefined,
     openGraph: {
-      title: info.name,
-      description: info.description,
-      type: 'website',
-      images: [
-        {
-          url: '/logo.png',
-          width: 1200,
-          height: 630,
-          alt: `${info.name} - Classy Mart`,
-        },
-      ],
+      title: name,
+      description,
+      type: "website",
+      images: [{ url: "/logo.png", width: 1200, height: 630, alt: `${name} - Classy Mart` }],
     },
-    twitter: {
-      card: 'summary_large_image',
-      title: info.name,
-      description: info.description,
-      images: ['/logo.png'],
-    },
-    alternates: {
-      canonical: `/collections/${handle}`,
-    },
+    twitter: { card: "summary_large_image", title: name, description, images: ["/logo.png"] },
+    alternates: { canonical: `/collections/${handle}` },
   };
 }
 
-export default async function CollectionPage({ params }: CollectionPageProps) {
-  const products = await getProductsByCollection(params.collectionHandle);
+export default async function CollectionPage({ params, searchParams }: CollectionPageProps) {
+  const handle = params.collectionHandle;
+  const { name, known } = await resolveTitle(handle);
+  if (!known) notFound();
 
-  return <CollectionPageClient products={products} collectionHandle={params.collectionHandle} />;
+  const query = parseCollectionQuery(searchParams);
+  const [{ products, total }, sizeOptions, categories] = await Promise.all([
+    getCollectionPage({ slug: handle, ...query }),
+    getSizeFacets(handle),
+    getActiveCategories(),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(total / COLLECTION_PAGE_SIZE));
+  const from = total === 0 ? 0 : (query.page - 1) * COLLECTION_PAGE_SIZE + 1;
+  const to = Math.min(total, from + products.length - 1);
+  const basePath = `/collections/${handle}`;
+  // Keep sort and price when switching category; sizes differ per category.
+  const pillSuffix = toQueryString({ sort: query.sort, min: query.min, max: query.max });
+
+  return (
+    <main className="min-h-screen bg-background font-sans">
+      <div className="container mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <div className="-mx-4 mb-6 sm:mx-0">
+          <CategoryPillLinks
+            categories={categories}
+            activeSlug={handle}
+            includeAll
+            querySuffix={pillSuffix}
+            className="lg:[&_ul]:justify-start"
+          />
+        </div>
+
+        <h1 className="mb-6 font-display text-3xl font-bold text-foreground sm:text-4xl lg:text-5xl">
+          {name}
+        </h1>
+
+        <CollectionShell sizeOptions={sizeOptions} total={total} from={from} to={to}>
+          {products.length > 0 ? (
+            <ProductGrid products={products} />
+          ) : (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-16 text-center">
+              <p className="font-display text-xl font-bold text-foreground">
+                {hasActiveFilters(query) ? "No products match these filters" : "No products here yet"}
+              </p>
+              <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+                {hasActiveFilters(query)
+                  ? "Try removing a filter or widening the price range."
+                  : "New styles are added often. Check back soon or browse everything we have."}
+              </p>
+              <Link
+                href={hasActiveFilters(query) ? `${basePath}${toQueryString({ sort: query.sort })}` : "/collections/all"}
+                className="mt-6 inline-flex h-12 items-center rounded-full bg-foreground px-7 text-sm font-semibold text-background"
+              >
+                {hasActiveFilters(query) ? "Clear all filters" : "Browse all products"}
+              </Link>
+            </div>
+          )}
+          <Pagination basePath={basePath} query={query} totalPages={totalPages} />
+        </CollectionShell>
+      </div>
+    </main>
+  );
 }
