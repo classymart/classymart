@@ -111,7 +111,7 @@ export function Footer() {
             <ul className="mt-4 space-y-3">
               <li>
                 <Link
-                  href="/collections/t-shirts"
+                  href="/collections/t-shirt"
                   className="font-sans text-sm text-foreground/60 hover:text-foreground"
                 >
                   T-Shirts
@@ -119,7 +119,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/collections/shirts"
+                  href="/collections/shirt"
                   className="font-sans text-sm text-foreground/60 hover:text-foreground"
                 >
                   Shirts
@@ -127,7 +127,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/collections/pants"
+                  href="/collections/pant"
                   className="font-sans text-sm text-foreground/60 hover:text-foreground"
                 >
                   Pants
@@ -135,7 +135,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/collections/panjabis"
+                  href="/collections/panjabi"
                   className="font-sans text-sm text-foreground/60 hover:text-foreground"
                 >
                   Panjabis
