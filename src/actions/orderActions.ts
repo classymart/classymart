@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { createClient } from "@/lib/supabase/server"; // Corrected import
 import { cookies } from "next/headers";
 import { validateCartLines, validateCustomer, priceOrder, ORDER_PAYMENT_METHOD, type DbProduct } from "@/lib/orderPricing";
+import { sendOrderNotification } from "@/lib/orderEmail";
 
 export type PlaceOrderResult =
   | { status: "error"; error: string; field?: string }
@@ -115,6 +116,18 @@ export async function placeOrder(
     console.error("placeOrder: create_order returned no row");
     return fail("We couldn't place your order right now. Please try again.");
   }
+
+  // Owner notification. Never throws; bounded by a 3s timeout inside.
+  // Awaited on purpose: on serverless the function can be frozen right after redirect.
+  await sendOrderNotification({
+    orderId: row.id,
+    orderNumber: row.order_number,
+    customer,
+    items: priced.items,
+    subtotal: priced.subtotal,
+    shippingCost: priced.shippingCost,
+    totalAmount: priced.totalAmount,
+  });
 
   revalidatePath("/admin/orders");
   revalidatePath("/products");
