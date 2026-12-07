@@ -1,47 +1,32 @@
 import { MetadataRoute } from 'next';
 import { getActiveCategories, getAllProducts } from '@/lib/catalog';
+import { absoluteUrl } from '@/lib/siteUrl';
+
+// Regenerate at most hourly instead of querying the database on every request.
+export const revalidate = 3600;
+
+const STATIC_PATHS = [
+  '/',
+  '/collections/all',
+  '/story',
+  '/contact',
+  '/privacy-policy',
+  '/terms-of-service',
+];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = 'https://classymart2024.com';
-  
-  const products = await getAllProducts();
-  const productUrls = products.map(product => ({
-    url: `${baseUrl}/products/${product.slug}`,
-    lastModified: new Date(),
-    changeFrequency: 'weekly' as const,
-    priority: 0.8,
-  }));
+  const [categories, products] = await Promise.all([
+    getActiveCategories().catch(() => []),
+    getAllProducts().catch(() => []),
+  ]);
 
-  // Collection slugs based on your product categories
-  const categories = await getActiveCategories();
-  const collections = ['all', ...categories.map((c) => c.slug)];
-  const collectionUrls = collections.map(handle => ({
-    url: `${baseUrl}/collections/${handle}`,
-    lastModified: new Date(),
-    changeFrequency: 'daily' as const,
-    priority: 0.9,
-  }));
-
-  return [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: 'daily',
-      priority: 1.0,
-    },
-    {
-      url: `${baseUrl}/story`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/contact`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.6,
-    },
-    ...collectionUrls,
-    ...productUrls,
+  // No lastModified: we do not track a reliable per-page change date, and a
+  // "now" timestamp on every URL would be untrue.
+  const paths = [
+    ...STATIC_PATHS,
+    ...categories.map((c) => `/collections/${c.slug}`),
+    ...products.filter((p) => p.slug).map((p) => `/products/${p.slug}`),
   ];
+
+  return [...new Set(paths)].map((path) => ({ url: absoluteUrl(path) }));
 }

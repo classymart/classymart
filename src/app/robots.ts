@@ -1,12 +1,13 @@
 import { MetadataRoute } from 'next';
+import { absoluteUrl } from '@/lib/siteUrl';
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/admin/', '/checkout/', '/account/'],
+      disallow: ['/admin', '/api', '/checkout', '/account'],
     },
-    sitemap: 'https://classymart2024.com/sitemap.xml',
+    sitemap: absoluteUrl('/sitemap.xml'),
   };
 }

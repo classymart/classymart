@@ -1,3 +1,11 @@
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Terms of Service',
+  description: 'The terms for using the Classy Mart website and placing orders.',
+  alternates: { canonical: '/terms-of-service' },
+};
+
 export default function TermsOfServicePage() {
   return (
     <div className="container mx-auto max-w-3xl py-12 px-4 font-sans">

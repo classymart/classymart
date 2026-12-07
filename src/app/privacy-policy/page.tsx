@@ -1,3 +1,11 @@
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Privacy Policy',
+  description: 'How Classy Mart collects, uses and protects your personal information.',
+  alternates: { canonical: '/privacy-policy' },
+};
+
 export default function PrivacyPolicyPage() {
   return (
     <div className="container mx-auto max-w-3xl py-12 px-4 font-sans">

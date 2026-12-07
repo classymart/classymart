@@ -17,6 +17,8 @@ import { ProductGrid } from "@/components/collections/ProductGrid";
 import { CollectionShell } from "@/components/collections/CollectionShell";
 import { Pagination } from "@/components/collections/Pagination";
 import { CategoryPillLinks } from "@/components/shared/CategoryPillLinks";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { breadcrumbJsonLd, DEFAULT_OG_IMAGE, DEFAULT_TWITTER_IMAGE } from "@/lib/seo";
 
 // This page reads searchParams, so it renders per request. The database reads
 // inside getCollectionPage / getSizeFacets / getActiveCategories are cached
@@ -32,7 +34,7 @@ interface CollectionPageProps {
 const DESCRIPTIONS: Record<string, string> = {
   all: "Browse our complete collection of premium men's clothing. From casual wear to formal attire, find everything you need at Classy Mart.",
   "t-shirts":
-    "Discover our premium collection of men's t-shirts. Comfortable, stylish, and made with quality materials.",
+    "Discover our collection of men's t-shirts. Comfortable, stylish, and made with quality materials.",
   shirts:
     "Explore our exclusive range of men's shirts. From casual to formal, find the perfect shirt for any occasion.",
   pants: "Shop our collection of men's pants. Formal trousers, casual chinos, and comfortable everyday wear.",
@@ -47,7 +49,7 @@ async function resolveTitle(handle: string): Promise<{ name: string; known: bool
   return { name: category.name, known: true };
 }
 
-export async function generateMetadata({ params, searchParams }: CollectionPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: CollectionPageProps): Promise<Metadata> {
   const handle = params.collectionHandle;
   const { name, known } = await resolveTitle(handle);
   if (!known) return { title: "Collection not found", robots: { index: false } };
@@ -55,20 +57,21 @@ export async function generateMetadata({ params, searchParams }: CollectionPageP
   const description =
     DESCRIPTIONS[handle] ??
     `Shop our exclusive collection of premium ${name.toLowerCase()} for men at Classy Mart. Online shopping in Bangladesh with cash on delivery.`;
-  const filtered = Object.keys(searchParams).length > 0;
 
   return {
     title: handle === "all" ? name : `${name} Collection`,
     description,
-    // Filtered/sorted/paged URLs are for people, not for search engines.
-    robots: filtered ? { index: false, follow: true } : undefined,
     openGraph: {
       title: name,
       description,
+      siteName: "Classy Mart",
+      locale: "en_BD",
       type: "website",
-      images: [{ url: "/logo.png", width: 1200, height: 630, alt: `${name} - Classy Mart` }],
+      images: DEFAULT_OG_IMAGE,
     },
-    twitter: { card: "summary_large_image", title: name, description, images: ["/logo.png"] },
+    twitter: { card: "summary_large_image", title: name, description, images: DEFAULT_TWITTER_IMAGE },
+    // ?sort / ?size / ?min / ?max / ?page variants all canonicalise to the clean
+    // category URL. No noindex: canonical + noindex contradict each other.
     alternates: { canonical: `/collections/${handle}` },
   };
 }
@@ -94,6 +97,13 @@ export default async function CollectionPage({ params, searchParams }: Collectio
 
   return (
     <main className="min-h-screen bg-background font-sans">
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          ...(handle === "all" ? [] : [{ name: "All Products", path: "/collections/all" }]),
+          { name: name, path: basePath },
+        ])}
+      />
       <div className="container mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <div className="-mx-4 mb-6 sm:mx-0">
           <CategoryPillLinks

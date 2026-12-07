@@ -3,6 +3,8 @@ import { Inter, Playfair_Display, Hind_Siliguri, Noto_Serif_Bengali } from "next
 import localFont from "next/font/local";
 import Script from "next/script";
 import { RootLayoutClient } from "@/components/layout/RootLayoutClient";
+import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo";
+import { SITE_URL } from "@/lib/siteUrl";
 import "./globals.css";
 
 const inter = Inter({
@@ -38,40 +40,29 @@ const satoshi = localFont({
   variable: "--font-satoshi",
 });
 
-const siteUrl = 'https://classymart2024.com';
+const gscVerification = process.env.NEXT_PUBLIC_GSC_VERIFICATION?.trim();
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
-    template: '%s | Classy Mart',
-    default: 'Classy Mart | Premium Men\'s Fashion & Clothing in Bangladesh',
+    template: `%s | ${SITE_NAME}`,
+    default: `${SITE_NAME} | Clothing in Bangladesh`,
   },
-  description: 'Discover authentic, premium quality men\'s clothing at Classy Mart. Shop the latest collection of shirts, t-shirts, pants, jackets, and Panjabis online in Bangladesh. Cash on delivery available.',
-  keywords: ['online shopping Bangladesh', 'mens fashion BD', 'premium clothing', 'Classy Mart', 'buy shirts online', 'polo t-shirt price BD', 'formal pants', 'panjabi collection', 'mens clothing Bangladesh', 'fashion BD'],
-  authors: [{ name: 'Classy Mart' }],
-  creator: 'Classy Mart',
-  publisher: 'Classy Mart',
+  description: SITE_DESCRIPTION,
+  authors: [{ name: SITE_NAME }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
   openGraph: {
-    title: 'Classy Mart | Premium Authentic Clothing',
-    description: 'The new standard for men\'s fashion in Bangladesh.',
-    url: siteUrl,
-    siteName: 'Classy Mart',
-    images: [
-      {
-        url: '/logo.png',
-        width: 1200,
-        height: 630,
-        alt: 'Classy Mart Logo',
-      },
-    ],
-    locale: 'en_US',
+    title: `${SITE_NAME} | Clothing in Bangladesh`,
+    description: SITE_DESCRIPTION,
+    siteName: SITE_NAME,
+    locale: 'en_BD',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Classy Mart | Premium Authentic Clothing',
-    description: 'The new standard for men\'s fashion in Bangladesh.',
-    images: ['/logo.png'],
+    title: `${SITE_NAME} | Clothing in Bangladesh`,
+    description: SITE_DESCRIPTION,
   },
   robots: {
     index: true,
@@ -84,9 +75,8 @@ export const metadata: Metadata = {
       'max-snippet': -1,
     },
   },
-  verification: {
-    google: 'OfC4YqWL8D2j3b-KUEOKeQkVbazla9bHZVSTG5MG0xQ',
-  },
+  // Empty env var = no verification tag rendered.
+  verification: gscVerification ? { google: gscVerification } : undefined,
 };
 
 export default function RootLayout({
@@ -113,17 +103,6 @@ export default function RootLayout({
       </head>
       <body className={`${inter.variable} ${satoshi.variable} ${playfair.variable} ${hindSiliguri.variable} ${notoSerifBengali.variable}`}>
         <RootLayoutClient>{children}</RootLayoutClient>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              '@context': 'https://schema.org',
-              '@type': 'WebSite',
-              name: 'Classy Mart',
-              url: 'https://classymart2024.com',
-            }),
-          }}
-        />
       </body>
     </html>
   );

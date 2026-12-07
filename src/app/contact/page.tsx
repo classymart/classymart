@@ -1,31 +1,27 @@
 import type { Metadata } from 'next';
 import { Facebook, Instagram, Phone, Mail, MapPin, Clock } from 'lucide-react';
 import Link from 'next/link';
+import { DEFAULT_OG_IMAGE, DEFAULT_TWITTER_IMAGE } from '@/lib/seo';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTiktok, faWhatsapp, faTelegram } from '@fortawesome/free-brands-svg-icons';
 
 export const metadata: Metadata = {
   title: 'Contact Us',
   description: 'Get in touch with Classy Mart. Visit our outlets in Cumilla, call our customer support, or reach us via email. We\'re here to help you 24/7.',
-  keywords: ['contact Classy Mart', 'Classy Mart outlets', 'customer support Bangladesh', 'Cumilla clothing store', 'Lalmai Bazar', 'Ananda City Center'],
+  alternates: { canonical: '/contact' },
   openGraph: {
     title: 'Contact Us | Classy Mart',
-    description: 'Visit our outlets in Cumilla or contact our 24/7 customer support. We\'re here to help you find the perfect outfit.',
+    description: 'Visit our outlets in Cumilla or contact Classy Mart customer support.',
+    siteName: 'Classy Mart',
+    locale: 'en_BD',
     type: 'website',
-    images: [
-      {
-        url: '/logo.png',
-        width: 1200,
-        height: 630,
-        alt: 'Contact Classy Mart',
-      },
-    ],
+    images: DEFAULT_OG_IMAGE,
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Contact Us | Classy Mart',
-    description: 'Visit our outlets in Cumilla or contact our 24/7 customer support.',
-    images: ['/logo.png'],
+    description: 'Visit our outlets in Cumilla or contact Classy Mart customer support.',
+    images: DEFAULT_TWITTER_IMAGE,
   },
 };
 

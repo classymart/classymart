@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getProductBySlug } from '@/lib/catalog';
+import { getActiveCategories, getProductBySlug } from '@/lib/catalog';
+import { DEFAULT_PLACEHOLDER_IMAGE } from '@/lib/utils';
 import { ProductPageClient } from '@/components/products/ProductPageClient';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { breadcrumbJsonLd, DEFAULT_OG_IMAGE, DEFAULT_TWITTER_IMAGE, ogImageUrl, productJsonLd, truncateAtWord } from '@/lib/seo';
 
 export const revalidate = 60; // ISR: Revalidate every 60 seconds
 
@@ -11,58 +14,53 @@ interface ProductPageProps {
   };
 }
 
+function productDescription(product: NonNullable<Awaited<ReturnType<typeof getProductBySlug>>>): string {
+  const text = product.shortDescription || product.longDescription || '';
+  return truncateAtWord(text, 160) || `${product.name} - ৳${product.price} at Classy Mart.`;
+}
+
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const product = await getProductBySlug(params.productHandle);
-  
+
   if (!product) {
     return {
       title: 'Product Not Found',
+      robots: { index: false },
     };
   }
 
-  const price = product.price ? `৳${product.price}` : '';
-  const availability = product.stock > 0 ? 'in stock' : 'out of stock';
+  const description = productDescription(product);
+  // The placeholder is not a real product photo; fall back to the site default instead.
+  const ogImage =
+    product.images.main && product.images.main !== DEFAULT_PLACEHOLDER_IMAGE
+      ? ogImageUrl(product.images.main)
+      : null;
+  const image = ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: product.name }] : undefined;
 
   return {
     title: product.name,
-    description: product.shortDescription || `${product.name} - ${price}. ${product.longDescription?.substring(0, 150) || 'Premium quality men\'s clothing from Classy Mart.'}`,
-    keywords: [
-      product.name,
-      product.category,
-      product.subcategory || '',
-      'buy online',
-      'Classy Mart',
-      'Bangladesh',
-      'mens fashion',
-      'premium clothing',
-    ].filter(Boolean),
+    description,
     openGraph: {
       title: product.name,
-      description: product.shortDescription || `${product.name} - Premium quality men's clothing`,
-      images: [
-        {
-          url: product.images.main || '/logo.png',
-          width: 1200,
-          height: 1200,
-          alt: product.name,
-        },
-      ],
+      description,
+      siteName: 'Classy Mart',
+      locale: 'en_BD',
       type: 'website',
+      images: image ?? DEFAULT_OG_IMAGE,
     },
     twitter: {
       card: 'summary_large_image',
       title: product.name,
-      description: product.shortDescription || `${product.name} - Premium quality men's clothing`,
-      images: [product.images.main || '/logo.png'],
+      description,
+      images: ogImage ? [ogImage] : DEFAULT_TWITTER_IMAGE,
     },
     alternates: {
       canonical: `/products/${product.slug}`,
     },
     other: {
-      'product:price:amount': product.price?.toString() || '',
+      'product:price:amount': String(product.price),
       'product:price:currency': 'BDT',
-      'product:availability': availability,
-      'product:condition': 'new',
+      'product:availability': product.stock > 0 ? 'in stock' : 'out of stock',
     },
   };
 }
@@ -74,5 +72,32 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  return <ProductPageClient product={product} />;
+  // Link the category crumb only when it resolves to an active category.
+  const categories = await getActiveCategories();
+  const category = categories.find(
+    (c) => c.slug === product.category || c.rawValues?.includes(product.category)
+  );
+  const crumbs = [
+    { name: 'Home', path: '/' },
+    ...(category ? [{ name: category.name, path: `/collections/${category.slug}` }] : []),
+    { name: product.name, path: `/products/${product.slug}` },
+  ];
+
+  return (
+    <>
+      <JsonLd
+        data={productJsonLd({
+          id: product.id,
+          name: product.name,
+          slug: product.slug,
+          description: productDescription(product),
+          price: product.price,
+          stock: product.stock,
+          images: [product.images.main, ...product.images.gallery].filter((u) => u && u !== DEFAULT_PLACEHOLDER_IMAGE),
+        })}
+      />
+      <JsonLd data={breadcrumbJsonLd(crumbs)} />
+      <ProductPageClient product={product} />
+    </>
+  );
 }
