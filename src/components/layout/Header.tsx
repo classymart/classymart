@@ -86,12 +86,12 @@ export function Header() {
           {/* Logo */}
           <Link href="/" aria-label="Classy Mart Homepage" className="flex items-center gap-2 flex-shrink-0">
             <Image
-              src="/logo.png"
+              src="/logo-cm.jpeg"
               alt="Classy Mart"
-              width={120}
-              height={40}
+              width={80}
+              height={80}
               priority
-              className="h-8 w-auto"
+              className="h-10 w-10 rounded-md object-cover"
             />
             <span className="hidden lg:block font-heading text-xl font-bold text-foreground">Classy Mart</span>
           </Link>
