@@ -6,14 +6,17 @@ import { Button } from "./button";
 export function SubmitButton({
   children,
   className,
+  disabled = false,
 }: {
   children: React.ReactNode;
   className?: string;
+  /** Extra reason to block submit (e.g. an image is still being compressed). */
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
 
   return (
-    <Button type="submit" disabled={pending} className={className}>
+    <Button type="submit" disabled={pending || disabled} className={className}>
       {pending ? (
         <div className="flex items-center gap-2">
           <svg

@@ -23,6 +23,10 @@ export const supabaseServiceRoleKey = () =>
   requireEnv("SUPABASE_SERVICE_ROLE_KEY", process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 /** Server only. */
+/** Optional signed upload preset (see the Cloudinary dashboard steps). Empty = none. */
+export const cloudinaryUploadPreset = (): string | undefined =>
+  process.env.CLOUDINARY_UPLOAD_PRESET?.trim() || undefined;
+
 export const cloudinaryEnv = () => ({
   cloud_name: requireEnv("CLOUDINARY_CLOUD_NAME", process.env.CLOUDINARY_CLOUD_NAME),
   api_key: requireEnv("CLOUDINARY_API_KEY", process.env.CLOUDINARY_API_KEY),

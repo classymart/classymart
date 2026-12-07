@@ -2,27 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import cloudinary from "@/lib/cloudinary";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAction } from "@/lib/auth/requireAdmin";
-
-// Helper function to upload an image to Cloudinary (re-using from offerActions)
-async function uploadImage(file: File): Promise<string> {
-  const arrayBuffer = await file.arrayBuffer();
-  const buffer = new Uint8Array(arrayBuffer);
-  const uploadResult: any = await new Promise((resolve, reject) => {
-    cloudinary.uploader
-      .upload_stream({}, (error, result) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        resolve(result);
-      })
-      .end(buffer);
-  });
-  return uploadResult.secure_url;
-}
+import { uploadImage } from "@/lib/imageServer"; // validates type, size and signature first
 
 export async function updateLookbook(prevState: any, formData: FormData) {
   const auth = await requireAdminAction();

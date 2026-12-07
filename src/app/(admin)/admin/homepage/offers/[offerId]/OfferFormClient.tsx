@@ -2,14 +2,13 @@
 
 import { useFormState } from "react-dom";
 import { createOrUpdateOffer } from "@/actions/offerActions";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Label } from "@/components/ui/label";
 import { AdminInput } from "@/components/admin/AdminInput";
+import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { SubmitButton } from "@/components/ui/SubmitButton";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { sanitizeImageUrl } from "@/lib/utils";
 
 interface OfferFormClientProps {
   initialOffer: any | null;
@@ -25,9 +24,9 @@ const initialState = {
 export function OfferFormClient({ initialOffer, isNew }: OfferFormClientProps) {
   const [state, formAction] = useFormState(createOrUpdateOffer, initialState);
   const router = useRouter();
-  const [previewUrl, setPreviewUrl] = useState<string | null>(
-    initialOffer?.image || null
-  );
+  const [newImage, setNewImage] = useState<File | null>(null);
+  const [compressing, setCompressing] = useState(false);
+  const onBusyChange = useCallback((b: boolean) => setCompressing(b), []);
 
   useEffect(() => {
     if (state?.success) {
@@ -39,16 +38,14 @@ export function OfferFormClient({ initialOffer, isNew }: OfferFormClientProps) {
     }
   }, [state, router]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setPreviewUrl(url);
-    }
-  };
-
   return (
-    <form action={formAction} className="space-y-4">
+    <form
+      action={(fd: FormData) => {
+        if (newImage) fd.set("image", newImage);
+        formAction(fd);
+      }}
+      className="space-y-4"
+    >
       {initialOffer && (
         <input type="hidden" name="offerId" value={initialOffer.id} />
       )}
@@ -86,27 +83,15 @@ export function OfferFormClient({ initialOffer, isNew }: OfferFormClientProps) {
           required
         />
       </div>
-      <div className="flex flex-col space-y-2">
-        <Label htmlFor="image">Background Image</Label>
-        <AdminInput
-          id="image"
-          name="image"
-          type="file"
-          onChange={handleFileChange}
-        />
-        {previewUrl && (
-          <div className="mt-4">
-            <Image
-              src={sanitizeImageUrl(previewUrl, undefined, { allowBlob: true })}
-              alt="Image preview"
-              width={200}
-              height={200}
-              className="rounded-lg"
-            />
-          </div>
-        )}
-      </div>
-      <SubmitButton className="bg-green-500 text-black hover:bg-green-600">
+      <ImageUploadField
+        id="image"
+        label="Background Image"
+        preset="content"
+        initialUrl={initialOffer?.image}
+        onFileChange={setNewImage}
+        onBusyChange={onBusyChange}
+      />
+      <SubmitButton disabled={compressing} className="bg-green-500 text-black hover:bg-green-600">
         Save Offer
       </SubmitButton>
     </form>

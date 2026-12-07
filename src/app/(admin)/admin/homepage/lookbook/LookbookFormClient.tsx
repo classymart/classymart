@@ -2,14 +2,13 @@
 
 import { useFormState } from "react-dom";
 import { updateLookbook } from "@/actions/lookbookActions";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Label } from "@/components/ui/label";
 import { AdminInput } from "@/components/admin/AdminInput";
+import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { SubmitButton } from "@/components/ui/SubmitButton";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { sanitizeImageUrl } from "@/lib/utils";
 
 interface LookbookFormClientProps {
   initialLookbook: any | null;
@@ -24,9 +23,9 @@ const initialState = {
 export function LookbookFormClient({ initialLookbook }: LookbookFormClientProps) {
   const [state, formAction] = useFormState(updateLookbook, initialState);
   const router = useRouter();
-  const [previewUrl, setPreviewUrl] = useState<string | null>(
-    initialLookbook?.backgroundImage || null
-  );
+  const [newImage, setNewImage] = useState<File | null>(null);
+  const [compressing, setCompressing] = useState(false);
+  const onBusyChange = useCallback((b: boolean) => setCompressing(b), []);
 
   useEffect(() => {
     if (state?.success) {
@@ -38,16 +37,14 @@ export function LookbookFormClient({ initialLookbook }: LookbookFormClientProps)
     }
   }, [state, router]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setPreviewUrl(url);
-    }
-  };
-
   return (
-    <form action={formAction} className="space-y-4">
+    <form
+      action={(fd: FormData) => {
+        if (newImage) fd.set("backgroundImage", newImage);
+        formAction(fd);
+      }}
+      className="space-y-4"
+    >
       {initialLookbook && (
         <input
           type="hidden"
@@ -91,27 +88,15 @@ export function LookbookFormClient({ initialLookbook }: LookbookFormClientProps)
           required
         />
       </div>
-      <div className="flex flex-col space-y-2">
-        <Label htmlFor="backgroundImage">Background Image</Label>
-        <AdminInput
-          id="backgroundImage"
-          name="backgroundImage"
-          type="file"
-          onChange={handleFileChange}
-        />
-        {previewUrl && (
-          <div className="mt-4">
-            <Image
-              src={sanitizeImageUrl(previewUrl, undefined, { allowBlob: true })}
-              alt="Image preview"
-              width={200}
-              height={200}
-              className="rounded-lg"
-            />
-          </div>
-        )}
-      </div>
-      <SubmitButton className="bg-green-500 text-black hover:bg-green-600">
+      <ImageUploadField
+        id="backgroundImage"
+        label="Background Image"
+        preset="content"
+        initialUrl={initialLookbook?.backgroundImage}
+        onFileChange={setNewImage}
+        onBusyChange={onBusyChange}
+      />
+      <SubmitButton disabled={compressing} className="bg-green-500 text-black hover:bg-green-600">
         Save Lookbook
       </SubmitButton>
     </form>

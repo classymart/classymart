@@ -129,10 +129,11 @@ export function makeSlug(name: string): string {
 // Images
 // ---------------------------------------------------------------------------
 export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
-/** Hard limit per image reaching the server (client downscales large photos first). */
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-/** Largest original the client will accept before downscaling. */
-export const MAX_ORIGINAL_IMAGE_BYTES = 10 * 1024 * 1024;
+/**
+ * Hard limit per image reaching the server. The browser compresses every image to
+ * well under this first (see src/lib/imageCompress.ts), so anything bigger is a bypass.
+ */
+export const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
 export const MAX_GALLERY_IMAGES = 8;
 
 export function validateImageFile(
@@ -143,7 +144,7 @@ export function validateImageFile(
     return "Only JPG, PNG or WebP images are allowed.";
   }
   if (file.size > maxBytes) {
-    return `Image is too large (max ${Math.round(maxBytes / 1024 / 1024)} MB).`;
+    return "ছবি অনেক বড়। পেজ রিফ্রেশ করে আবার দিন।";
   }
   return null;
 }
