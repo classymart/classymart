@@ -258,6 +258,18 @@ export async function getAllProducts(): Promise<Product[]> {
   return selectProducts((q) => q.order("created_at", { ascending: false }), "all");
 }
 
+/** Number of products (head/count query: no rows are transferred). 0 on error. */
+export async function getProductCount(): Promise<number> {
+  const { count, error } = await supabasePublic
+    .from("products")
+    .select("id", { count: "exact", head: true });
+  if (error) {
+    console.error("getProductCount failed:", error.message);
+    return 0;
+  }
+  return count ?? 0;
+}
+
 /** Escape LIKE/ILIKE wildcards (% _ \) so user input matches literally. */
 function escapeLike(input: string): string {
   return input.replace(/[\\%_]/g, (c) => `\\${c}`);

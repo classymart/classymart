@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { CreditCard, Package, ShoppingCart } from "lucide-react";
 import Link from "next/link";
-import { getAllProducts } from "@/lib/catalog";
+import { getProductCount } from "@/lib/catalog";
 
 export default async function AdminPage() {
   const cookieStore = await cookies();
@@ -30,7 +30,11 @@ export default async function AdminPage() {
   }
 
   // Fetch data after authorization checks pass
-      const { data: orders, error } = await supabase.from("orders").select("total_amount");
+  // Independent queries: run in parallel.
+  const [{ data: orders, error }, totalProducts] = await Promise.all([
+    supabase.from("orders").select("total_amount"),
+    getProductCount(),
+  ]);
 
   if (error) {
     console.error("Error fetching orders:", error);
@@ -39,8 +43,6 @@ export default async function AdminPage() {
 
   const totalOrders = orders?.length || 0;
   const totalRevenue = orders?.reduce((sum, order) => sum + order.total_amount, 0) || 0;
-  const products = await getAllProducts();
-  const totalProducts = products.length;
 
   return (
     <div className="space-y-6">
