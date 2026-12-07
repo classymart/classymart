@@ -43,8 +43,9 @@ const config: Config = {
         "product-details-muted-foreground": "hsl(var(--product-details-muted-foreground))",
       },
       fontFamily: {
-        sans: ["var(--font-inter)"],
+        sans: ["var(--font-inter)", "var(--font-bengali-sans)", "system-ui", "sans-serif"],
         heading: ["var(--font-satoshi)"],
+        display: ["var(--font-display)", "var(--font-bengali-serif)", "Georgia", "serif"],
       },
       borderRadius: {
         lg: "var(--radius)",

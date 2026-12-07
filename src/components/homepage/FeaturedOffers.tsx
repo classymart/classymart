@@ -56,7 +56,7 @@ export function FeaturedOffers({ offers }: FeaturedOffersProps) {
   return (
     <section className="hidden lg:block py-8">
       <div className="container mx-auto">
-        <h2 className="text-3xl font-bold font-heading text-center sm:text-4xl mb-8">This Season's Highlights</h2>
+        <h2 className="text-3xl font-bold font-display text-center sm:text-4xl mb-8">This Season's Highlights</h2>
         <div className="overflow-hidden" ref={emblaRef}>
           <div className="flex -m-4"> {/* Negative margin to offset padding in cards */}
             {offers && offers.length > 0

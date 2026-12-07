@@ -16,7 +16,7 @@ export default function LoginPage() {
   }, [state]);
 
   return (
-    <main className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
+    <main className="dark min-h-screen bg-background text-foreground flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white/10 border border-muted-gold/20 rounded-2xl p-8">
         <h1 className="font-heading text-3xl dark:text-soft-white mb-8 text-center">
           Admin Login

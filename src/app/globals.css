@@ -5,24 +5,33 @@
 @layer base {
   :root {
     --radius: 0.5rem; /* Default border radius for rounded-lg */
-    --background: 40 33% 97%;  /* New Gallery White */
-    --foreground: 0 0% 10%;    /* New Charcoal Black */
-    --primary: 0 100% 50%;    /* Unchanged Brand Red */
-    --primary-foreground: 0 0% 100%;
+    /* Warm cream light theme. All text/background pairs are WCAG AA (>= 4.5:1):
+       foreground/background 15.6, muted-foreground/background 6.5,
+       primary-foreground/primary 5.8, primary/background 5.4. */
+    --background: 38 38% 94%;  /* cream page      #F6F1EA */
+    --foreground: 24 22% 10%;  /* warm near-black #1F1814 */
+    --primary: 15 55% 40%;     /* terracotta/rust #9E4A2E */
+    --primary-foreground: 40 50% 98%;
 
-    /* Update secondary/accent colors to match */
-    --secondary: 0 0% 95%; /* A slightly adjusted off-white */
-    --secondary-foreground: 0 0% 10%;
-    --accent: 0 0% 92%;
-    --accent-foreground: 0 0% 10%;
-    --muted: 0 0% 95%;
-    --muted-foreground: 0 0% 45%;
-    --border: 0 0% 88%;      /* New Stone Gray */
-    --card: 40 33% 97%;       /* Same as background */
-    --card-foreground: 0 0% 10%;
+    --secondary: 36 30% 90%;   /* #EDE7DE */
+    --secondary-foreground: 24 22% 10%;
+    --accent: 15 45% 90%;      /* blush tint #F1E0DA */
+    --accent-foreground: 24 22% 10%;
+    --muted: 36 25% 92%;
+    --muted-foreground: 24 10% 34%; /* #5F554E */
+    --border: 35 25% 84%;      /* #E0D8CC */
+    --card: 40 50% 98%;        /* surface, lighter than page #FCFBF7 */
+    --card-foreground: 24 22% 10%;
   }
 
   .dark {
+  /* Pinned to the values dark mode has always inherited from :root, so the
+     light theme can change without touching dark mode. */
+  --secondary: 0 0% 95%;
+  --secondary-foreground: 0 0% 10%;
+  --accent: 0 0% 92%;
+  --accent-foreground: 0 0% 10%;
+  --muted: 0 0% 95%;
   --background: 0 0% 7%;          /* #111111 -> rich-black */
   --foreground: 39 23% 92%;       /* #F0EBE3 -> soft-white */
   --muted-foreground: 34 23% 61%; /* #B4A284 -> muted-gold */

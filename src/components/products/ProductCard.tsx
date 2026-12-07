@@ -50,7 +50,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
 
           {/* Sale Badge */}
           {salePercentage && salePercentage > 0 && (
-            <div className="absolute left-2 top-2 rounded-full bg-primary px-3 py-1 text-xs font-bold text-black">
+            <div className="absolute left-2 top-2 rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground dark:text-black">
               -{salePercentage}%
             </div>
           )}

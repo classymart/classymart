@@ -22,7 +22,7 @@ export function LookbookSection({ lookbook }: { lookbook: any }) {
         )}
         <div className="absolute inset-0 bg-black/40" />
         <div className="relative z-10 h-full flex flex-col items-center justify-center px-8 text-center">
-          <h2 className="font-heading text-3xl font-bold text-[#F0EBE3] lg:text-7xl">
+          <h2 className="font-display text-3xl font-bold text-[#F0EBE3] lg:text-7xl">
             {lookbook.title}
           </h2>
           <p className="mt-6 max-w-2xl font-sans text-base text-gray-100 lg:text-xl dark:text-soft-white">

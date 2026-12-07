@@ -29,7 +29,7 @@ export function SocialProofSection({ socialPosts }: SocialProofSectionProps) {
     <section className="bg-background px-4 sm:px-6 lg:px-8 mt-16 sm:mt-24">
         {/* Section Header */}
         <div className="flex flex-col items-center">
-          <h2 className="font-heading text-3xl font-bold text-foreground sm:text-4xl mb-4 text-center">
+          <h2 className="font-display text-3xl font-bold text-foreground sm:text-4xl mb-4 text-center">
             Join the Community
           </h2>
           <div className="flex space-x-4 mb-8">

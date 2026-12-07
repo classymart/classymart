@@ -45,7 +45,7 @@ export function ProductPageLayout({ product }: ProductPageLayoutProps) {
         >
           <ShoppingCart size={20} strokeWidth={2} />
           {totalItems > 0 && (
-            <div className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-black">
+            <div className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground dark:text-black">
               {totalItems}
             </div>
           )}

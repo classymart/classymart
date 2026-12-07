@@ -12,7 +12,7 @@ export function JustForYouSection({ products }: JustForYouSectionProps) {
   return (
     <section className="py-4 sm:py-6">
       <div className="container mx-auto px-4 text-left md:text-center">
-        <h2 className="text-3xl sm:text-4xl font-bold font-heading text-foreground mb-6">
+        <h2 className="text-3xl sm:text-4xl font-bold font-display text-foreground mb-6">
             Just for You
           </h2>
 

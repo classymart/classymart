@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter } from "next/font/google";
+import { Inter, Playfair_Display, Hind_Siliguri, Noto_Serif_Bengali } from "next/font/google";
 import localFont from "next/font/local";
 import Script from "next/script";
 import { RootLayoutClient } from "@/components/layout/RootLayoutClient";
@@ -8,6 +8,29 @@ import "./globals.css";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+});
+
+// Display serif for homepage headings (self-hosted by next/font at build time).
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+// Bangla fallbacks: only downloaded when a page actually renders Bangla text.
+const hindSiliguri = Hind_Siliguri({
+  subsets: ["bengali"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-bengali-sans",
+  display: "swap",
+  preload: false,
+});
+
+const notoSerifBengali = Noto_Serif_Bengali({
+  subsets: ["bengali"],
+  variable: "--font-bengali-serif",
+  display: "swap",
+  preload: false,
 });
 
 const satoshi = localFont({
@@ -88,7 +111,7 @@ export default function RootLayout({
           `}
         </Script>
       </head>
-      <body className={`${inter.variable} ${satoshi.variable}`}>
+      <body className={`${inter.variable} ${satoshi.variable} ${playfair.variable} ${hindSiliguri.variable} ${notoSerifBengali.variable}`}>
         <RootLayoutClient>{children}</RootLayoutClient>
         <script
           type="application/ld+json"
