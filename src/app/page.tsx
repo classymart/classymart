@@ -30,15 +30,11 @@ export const metadata: Metadata = {
 };
 
 import { Suspense } from 'react';
-import { getFeaturedSectionProducts, getNewArrivalsProducts, getAllFeaturedOffers, getLookbookData, getJustForYouProducts, getAllSocialPosts, getHeroProducts } from '@/lib/catalog';
+import { getActiveCategories, getFeaturedSectionProducts, getHeroProducts, getHomeProducts } from '@/lib/catalog';
 import { FeaturedProductsSection } from '@/components/homepage/FeaturedProductsSection';
 import { HeroSection } from '@/components/homepage/HeroSection';
-import { FeaturedOffers } from '@/components/homepage/FeaturedOffers';
-import FeaturedCategories from '@/components/homepage/FeaturedCategories';
-import { LookbookSection } from '@/components/homepage/LookbookSection';
-import { TrendingProducts } from '@/components/homepage/TrendingProducts';
 import { JustForYouSection } from '@/components/homepage/JustForYouSection';
-import { SocialProofSection } from '@/components/homepage/SocialProofSection';
+import { CategoryPillLinks } from '@/components/shared/CategoryPillLinks';
 import { HomepageSkeleton } from '@/components/skeletons/HomepageSkeleton';
 
 async function HomeContent() {
@@ -49,37 +45,26 @@ async function HomeContent() {
   const featuredPromise = heroPromise.then((hero) =>
     getFeaturedSectionProducts(hero.map((h) => h.id), 12)
   );
-  const newArrivalsPromise = heroPromise.then((hero) =>
-    getNewArrivalsProducts(hero.map((h) => h.id), 16)
-  );
 
-  const [heroSlides, featuredProducts, newArrivalsRaw, featuredOffers, lookbookData, justForYouProducts, socialPosts] =
-    await Promise.all([
-      heroPromise,
-      featuredPromise,
-      newArrivalsPromise,
-      getAllFeaturedOffers(),
-      getLookbookData(),
-      getJustForYouProducts(),
-      getAllSocialPosts(),
-    ]);
+  const [heroSlides, featuredProducts, homeProducts, categories] = await Promise.all([
+    heroPromise,
+    featuredPromise,
+    getHomeProducts(null), // Just For You: all in-stock products, newest first
+    getActiveCategories(),
+  ]);
 
-  // New Arrivals must not repeat what the Featured strip already shows.
-  const shownFeatured = new Set(featuredProducts.map((p) => p.id));
-  const newArrivals = newArrivalsRaw.filter((p) => !shownFeatured.has(p.id)).slice(0, 8);
-
+  // Order: hero, category pills, Featured strip, Just For You (+ big button), footer.
   return (
     <>
       <HeroSection slides={heroSlides} />
-      <FeaturedProductsSection products={featuredProducts} />
-      <FeaturedOffers offers={featuredOffers} />
-      <div className="md:hidden">
-        <FeaturedCategories />
+      <div className="mx-auto max-w-[1680px] pt-4 lg:px-6 lg:pt-5">
+        <CategoryPillLinks categories={categories} seeAll />
       </div>
-      <TrendingProducts products={newArrivals} />
-      <JustForYouSection products={justForYouProducts} />
-      <LookbookSection lookbook={lookbookData} />
-      <SocialProofSection socialPosts={socialPosts} />
+      <FeaturedProductsSection products={featuredProducts} />
+      <JustForYouSection
+        initialProducts={homeProducts}
+        categories={categories.map((c) => ({ slug: c.slug, name: c.name }))}
+      />
     </>
   );
 }
