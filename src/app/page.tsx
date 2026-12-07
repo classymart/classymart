@@ -30,7 +30,8 @@ export const metadata: Metadata = {
 };
 
 import { Suspense } from 'react';
-import { getFeaturedProducts, getAllFeaturedOffers, getLookbookData, getJustForYouProducts, getAllSocialPosts } from '@/lib/catalog';
+import { getFeaturedSectionProducts, getNewArrivalsProducts, getAllFeaturedOffers, getLookbookData, getJustForYouProducts, getAllSocialPosts, getHeroProducts } from '@/lib/catalog';
+import { FeaturedProductsSection } from '@/components/homepage/FeaturedProductsSection';
 import { HeroSection } from '@/components/homepage/HeroSection';
 import { FeaturedOffers } from '@/components/homepage/FeaturedOffers';
 import FeaturedCategories from '@/components/homepage/FeaturedCategories';
@@ -42,22 +43,40 @@ import { HomepageSkeleton } from '@/components/skeletons/HomepageSkeleton';
 
 async function HomeContent() {
   // Data is fetched ONCE on the server when the page is requested
-  const [featuredProducts, featuredOffers, lookbookData, justForYouProducts, socialPosts] = await Promise.all([
-    getFeaturedProducts(),
-    getAllFeaturedOffers(),
-    getLookbookData(),
-    getJustForYouProducts(),
-    getAllSocialPosts(),
-  ]);
+  // Hero first (its ids are excluded from the sections below), still in parallel
+  // with every other query.
+  const heroPromise = getHeroProducts();
+  const featuredPromise = heroPromise.then((hero) =>
+    getFeaturedSectionProducts(hero.map((h) => h.id), 12)
+  );
+  const newArrivalsPromise = heroPromise.then((hero) =>
+    getNewArrivalsProducts(hero.map((h) => h.id), 16)
+  );
+
+  const [heroSlides, featuredProducts, newArrivalsRaw, featuredOffers, lookbookData, justForYouProducts, socialPosts] =
+    await Promise.all([
+      heroPromise,
+      featuredPromise,
+      newArrivalsPromise,
+      getAllFeaturedOffers(),
+      getLookbookData(),
+      getJustForYouProducts(),
+      getAllSocialPosts(),
+    ]);
+
+  // New Arrivals must not repeat what the Featured strip already shows.
+  const shownFeatured = new Set(featuredProducts.map((p) => p.id));
+  const newArrivals = newArrivalsRaw.filter((p) => !shownFeatured.has(p.id)).slice(0, 8);
 
   return (
     <>
-      <HeroSection offers={featuredOffers} />
+      <HeroSection slides={heroSlides} />
+      <FeaturedProductsSection products={featuredProducts} />
       <FeaturedOffers offers={featuredOffers} />
       <div className="md:hidden">
         <FeaturedCategories />
       </div>
-      <TrendingProducts products={featuredProducts} />
+      <TrendingProducts products={newArrivals} />
       <JustForYouSection products={justForYouProducts} />
       <LookbookSection lookbook={lookbookData} />
       <SocialProofSection socialPosts={socialPosts} />

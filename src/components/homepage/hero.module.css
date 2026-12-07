@@ -1,0 +1,92 @@
+/* Hero banner sizing.
+ *
+ * HEIGHT RULE: on first load, header + hero should take ~60-65% of the viewport
+ * on desktop and ~40-45% on mobile, so the next section visibly peeks in.
+ * Each banner is a fixed aspect ratio, capped by a viewport-based max-height.
+ *
+ *   --hdr = header height: h-16 (64px) + 1px border = 65px (Header.tsx). If the
+ *           header height changes, update this one variable.
+ *
+ * svh (small viewport height = mobile URL bar visible) is used on purpose so the
+ * hero does NOT resize when the URL bar collapses while scrolling; the plain vh
+ * line is a fallback for browsers without svh. max() keeps landscape phones and
+ * tiny windows from collapsing the banner.
+ *
+ * Banner art guide: desktop 1920x640 (3:1), mobile 1080x810 (4:3). Keep the
+ * product and any text inside the central 80% x 80% ("safe zone").
+ */
+.hero {
+  --hdr: 65px;
+  --mobile-vh-share: 43; /* % of viewport height for header + hero on phones   */
+  --desktop-vh-share: 62; /* % of viewport height for header + hero on desktops */
+  padding-top: 12px;
+}
+
+.viewport {
+  overflow: hidden;
+}
+
+/* The active card is centred: 8% side margin (~31px at 390px) with a slim peek of
+   the neighbouring cards, 12px apart (6px margin on each side of every slide). */
+.track {
+  display: flex;
+}
+
+.slide {
+  flex: 0 0 84%;
+  min-width: 0;
+  margin: 0 6px;
+}
+
+.frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  /* 105 = header 65 + top gap 12 + dots row 28 */
+  max-height: max(180px, calc(var(--mobile-vh-share) * 1vh - 105px));
+  max-height: max(180px, calc(var(--mobile-vh-share) * 1svh - 105px));
+  overflow: hidden;
+  border-radius: 1rem;
+  background: hsl(var(--muted));
+}
+
+.img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* crops evenly from the centre when the height cap applies */
+  object-position: center;
+}
+
+/* Used when no product is flagged for the hero. Same box, so the layout never jumps. */
+.fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  text-align: center;
+  padding: 1.5rem;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    max-width: 1680px;
+    margin: 0 auto;
+    padding: 16px 24px 0;
+  }
+  .slide {
+    flex: 0 0 100%;
+    margin: 0;
+  }
+  .frame {
+    aspect-ratio: 3 / 1;
+    /* 81 = header 65 + top gap 16 (dots chip sits inside the banner on desktop) */
+    max-height: max(240px, calc(var(--desktop-vh-share) * 1vh - 81px));
+    max-height: max(240px, calc(var(--desktop-vh-share) * 1svh - 81px));
+    border-radius: 1.5rem;
+  }
+}

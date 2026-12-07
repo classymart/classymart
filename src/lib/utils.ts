@@ -84,3 +84,7 @@ export const getOptimizedCloudinaryUrl = (
 
   return `${baseUrl}${transforms}/${imageUrlPart}`;
 };
+
+/** Cloudinary `srcset` string (f_auto,q_auto at several widths) for responsive <img>/<source>. */
+export const cloudinarySrcSet = (url: string, widths: number[]): string =>
+  widths.map((w) => `${getOptimizedCloudinaryUrl(url, { width: w })} ${w}w`).join(", ");

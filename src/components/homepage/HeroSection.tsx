@@ -1,88 +1,116 @@
 "use client";
 
-import React from "react";
-import Image from "next/image";
+import React, { useRef } from "react";
 import Link from "next/link";
 import useEmblaCarousel from "embla-carousel-react";
-import { getOptimizedCloudinaryUrl } from "@/lib/utils";
+import { cloudinarySrcSet, getOptimizedCloudinaryUrl } from "@/lib/utils";
+import type { HeroSlide } from "@/lib/catalog";
+import { HeroCarouselControls } from "./HeroCarouselControls";
+import { useHeroAutoplay } from "@/hooks/useHeroAutoplay";
+import styles from "./hero.module.css";
 
 interface HeroSectionProps {
-  offers: any[];
+  slides: HeroSlide[];
 }
 
-export function HeroSection({ offers }: HeroSectionProps) {
-  const [emblaRef] = useEmblaCarousel({
-    loop: true,
-    align: "start",
-    containScroll: "trimSnaps",
+const DESKTOP_WIDTHS = [960, 1440, 1920];
+const MOBILE_WIDTHS = [480, 720, 1080];
+
+/** Shown when no product is flagged for the hero. No remote image, nothing to maintain. */
+function HeroFallback() {
+  return (
+    <section className={`${styles.hero} font-sans`} aria-label="Welcome">
+      <div className="px-4 lg:px-0">
+        <div className={`${styles.frame} ${styles.fallback}`}>
+          <h1 className="font-display text-4xl font-bold text-foreground lg:text-6xl">
+            Classy Mart
+          </h1>
+          <p className="text-sm text-muted-foreground lg:text-base">
+            Premium men&apos;s fashion, delivered across Bangladesh.
+          </p>
+          <Link
+            href="/collections/all"
+            className="rounded-full bg-foreground px-7 py-3 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            Shop all
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Image-only banners. Each banner is one link to the product; no text is drawn on top. */
+export function HeroSection({ slides }: HeroSectionProps) {
+  const rootRef = useRef<HTMLElement>(null);
+  const count = slides.length;
+
+  const [emblaRef, emblaApi] = useEmblaCarousel({
+    loop: count >= 3,
+    align: "center",
+    containScroll: false,
+    watchDrag: count > 1,
+    duration: 20,
   });
 
-  const renderOfferCard = (offer: any, index: number) => (
-    <div key={index} className="flex-grow-0 flex-shrink-0 basis-4/5 ml-4">
-      <Link href={offer.ctaLink || "#"}>
-        <div className="relative aspect-[4/3] rounded-2xl overflow-hidden">
-          <Image
-            src={getOptimizedCloudinaryUrl(offer.image, { width: 600 })}
-            alt={offer.title}
-            fill
-            className="object-cover"
-          />
-          <div className="absolute inset-0 bg-black/40" />
-          <div className="relative z-10 h-full flex flex-col justify-end p-6">
-            <h2 className="font-bold font-heading text-3xl md:text-4xl text-[#F0EBE3]">
-              {offer.title}
-            </h2>
-            <div className="mt-2 inline-block self-start bg-overlay-button text-[#1A1A1A] backdrop-blur-sm text-sm font-semibold font-sans px-4 py-2 rounded-full">
-              {offer.ctaButtonText}
-            </div>
-          </div>
-        </div>
-      </Link>
-    </div>
-  );
+  useHeroAutoplay(emblaApi, rootRef, count);
 
-  const renderSkeletonCard = (index: number) => (
-    <div key={index} className="flex-grow-0 flex-shrink-0 basis-4/5 ml-4 animate-pulse">
-      <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-gray-300 dark:bg-gray-700">
-        <div className="absolute inset-0 bg-black/40" />
-        <div className="relative z-10 h-full flex flex-col justify-end p-6">
-          <div className="h-6 bg-gray-200 dark:bg-gray-600 rounded w-3/4 mb-2"></div>
-          <div className="h-4 bg-gray-200 dark:bg-gray-600 rounded w-1/2"></div>
-        </div>
-      </div>
-    </div>
-  );
+  if (count === 0) return <HeroFallback />;
 
   return (
-    <>
-      {/* Mobile View (lg:hidden) */}
-      <div className="lg:hidden overflow-hidden" ref={emblaRef}>
-        <div className="flex">
-          {offers && offers.length > 0
-            ? offers.map(renderOfferCard)
-            : Array.from({ length: 3 }).map((_, i) => renderSkeletonCard(i))}
-        </div>
-      </div>
+    <section
+      ref={rootRef}
+      className={styles.hero}
+      aria-roledescription="carousel"
+      aria-label="Featured banners"
+    >
+      <h1 className="sr-only">Classy Mart - Premium Men&apos;s Fashion</h1>
 
-      {/* Desktop View (hidden lg:block) */}
-      <div className="hidden lg:block">
-        <section className="relative h-[80vh] w-full overflow-hidden">
-          <video
-            autoPlay
-            loop
-            muted
-            playsInline
-            src="/videos/hero-video-optimized.mp4"
-            className="absolute top-0 left-0 w-full h-full object-cover z-0"
-          />
-          <div className="absolute inset-0 bg-black/50 z-10" />
-          <div className="relative z-20 h-full flex flex-col justify-center items-center py-12">
-            <h1 className="text-6xl font-heading text-center text-white">
-              Style, Redefined.
-            </h1>
+      <div className="group relative">
+        <div className={styles.viewport} ref={emblaRef}>
+          <div className={styles.track}>
+            {slides.map((slide, i) => {
+              const mobileSrc = slide.mobileImage ?? slide.desktopImage;
+              return (
+                <div
+                  key={slide.id}
+                  className={styles.slide}
+                  role="group"
+                  aria-roledescription="slide"
+                  aria-label={`${i + 1} of ${count}`}
+                >
+                  <Link href={`/products/${slide.slug}`} className={styles.frame}>
+                    <picture>
+                      <source
+                        media="(min-width: 1024px)"
+                        srcSet={cloudinarySrcSet(slide.desktopImage, DESKTOP_WIDTHS)}
+                        sizes="(min-width: 1728px) 1632px, calc(100vw - 48px)"
+                      />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        className={styles.img}
+                        src={getOptimizedCloudinaryUrl(mobileSrc, { width: 720 })}
+                        srcSet={cloudinarySrcSet(mobileSrc, MOBILE_WIDTHS)}
+                        sizes="84vw"
+                        alt={slide.name}
+                        width={1080}
+                        height={810}
+                        // Only the first banner is high priority; the rest load lazily.
+                        loading={i === 0 ? "eager" : "lazy"}
+                        fetchPriority={i === 0 ? "high" : "auto"}
+                        decoding="async"
+                        draggable={false}
+                      />
+                    </picture>
+                  </Link>
+                </div>
+              );
+            })}
           </div>
-        </section>
+        </div>
+
+        <HeroCarouselControls emblaApi={emblaApi} />
       </div>
-    </>
+    </section>
   );
 }
