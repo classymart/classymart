@@ -257,8 +257,8 @@ export function Footer() {
           <p>
             Designed & Developed by{' '}
             <a 
-              href="https://www.linkedin.com/in/zayed-web-developer" 
-              target="_blank" 
+              href="https://www.linkedin.com/in/zayed-web-developer"
+              target="_blank"
               rel="noopener noreferrer" 
               className="font-semibold hover:text-soft-white transition-colors"
             >
@@ -284,7 +284,7 @@ export function Footer() {
               WhatsApp
             </a>
             <a 
-              href="https://code-and-cortex.vercel.app/" 
+              href="https://codeandcortex.vercel.app/"
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-soft-white transition-colors flex items-center gap-2"
