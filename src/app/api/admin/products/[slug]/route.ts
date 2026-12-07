@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth/requireAdmin";
-import { getCategoryList, getProductBySlugRow } from "@/lib/catalog";
+import { getCategoryChoices, getProductBySlugRow } from "@/lib/catalog";
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +14,7 @@ export async function GET(
   try {
     const { slug } = params;
 
-    const categories = await getCategoryList();
+    const { choices: categories } = await getCategoryChoices();
 
     // Handle "new" product case
     if (slug === "new") {

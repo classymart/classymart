@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import cloudinary from "@/lib/cloudinary"; // Assuming image uploads are involved
 import { supabaseAdmin } from "@/lib/supabase";
@@ -10,6 +10,7 @@ import {
   normalizeSwatches, parseSizes, parseWholeNumber,
 } from "@/lib/productInput";
 import { checkImage, isFile, uploadImageWithId } from "@/lib/imageServer";
+import { getCategoryChoices } from "@/lib/catalog";
 
 // Extract publicId from Cloudinary URL
 // URL format: https://res.cloudinary.com/xxx/image/upload/v123/folder/abc123.jpg
@@ -59,8 +60,14 @@ export async function createOrUpdateProduct(
   const name = cleanText(formData.get("name"));
   if (!name) fieldErrors.name = "Product name is required.";
 
-  const category = normalizeCategory(formData.get("category"));
-  if (!category) fieldErrors.category = "Please choose or add a category.";
+  // Category must be one of the categories table rows (no free text). While the
+  // table does not exist yet (migration 005 not run) the old normalized value is kept.
+  const submittedCategory = formData.get("category");
+  const { choices: categoryChoices, tableMode: categoryTableMode } = await getCategoryChoices();
+  const category = categoryTableMode
+    ? categoryChoices.find((c) => c.slug === submittedCategory)?.slug ?? ""
+    : normalizeCategory(submittedCategory);
+  if (!category) fieldErrors.category = "Please choose a category from the list.";
 
   const priceR = parseWholeNumber(formData.get("price"), { required: true, label: "Price" });
   if (!priceR.ok) fieldErrors.price = priceR.error;
@@ -246,7 +253,6 @@ export async function createOrUpdateProduct(
       sizing_and_fit: cleanText(formData.get("sizingAndFit")),
       materials_and_care: cleanText(formData.get("materialsAndCare")),
       is_featured: formData.get("isFeatured") === "on",
-      display_on_homepage: formData.get("displayOnHomepage") === "on",
       main_image: mainImageUrl,
       gallery_images: galleryImageUrls,
       color_swatches: colorSwatches,
@@ -309,7 +315,8 @@ export async function createOrUpdateProduct(
     revalidatePath("/");
     revalidatePath(`/products/${savedSlug}`);
     revalidatePath("/collections/all");
-    revalidatePath(`/collections/${category}`);
+    revalidateTag("products");
+    revalidatePath("/collections/[collectionHandle]", "page");
     if (existing?.category && existing.category !== category) {
       revalidatePath(`/collections/${existing.category}`);
     }
@@ -405,7 +412,8 @@ export async function deleteProduct(prevState: any, formData: FormData) {
     if (productSlug) {
       revalidatePath(`/products/${productSlug}`); // Individual product page
     }
-    revalidatePath("/collections/all"); // All products collection
+    revalidateTag("products");
+    revalidatePath("/collections/[collectionHandle]", "page");
     if (productCategory) {
       revalidatePath(`/collections/${productCategory}`); // Specific category page
     }

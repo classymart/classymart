@@ -25,10 +25,9 @@ import { bannerAdviceBn, describeResultBn, type PresetName } from "@/lib/imageCo
 
 interface ProductFormProps {
   product: any | null;
-  categories?: string[];
+  categories?: Array<{ slug: string; name: string; isActive: boolean }>;
 }
 
-const NEW_CATEGORY = "__new__";
 const FIELD_ORDER: Array<keyof ProductFieldErrors> = [
   "name", "category", "price", "originalPrice", "stock",
   "mainImage", "galleryImages", "sizes", "colorSwatches",
@@ -127,7 +126,6 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
   const [sizingAndFit, setSizingAndFit] = useState(product?.sizing_and_fit ?? "");
   const [materialsAndCare, setMaterialsAndCare] = useState(product?.materials_and_care ?? "");
   const [isFeatured, setIsFeatured] = useState(!!product?.is_featured);
-  const [displayOnHomepage, setDisplayOnHomepage] = useState(!!product?.display_on_homepage);
   const [isHero, setIsHero] = useState(!!product?.is_hero);
   const [heroOrder, setHeroOrder] = useState(
     product?.hero_order != null ? String(product.hero_order) : ""
@@ -148,21 +146,18 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
   );
   const [sizeDraft, setSizeDraft] = useState("");
 
-  // category: existing ones grouped by normalized key so "T Shirts"/"t-shirts" show once
-  const categoryOptions = useMemo(() => {
-    const map = new Map<string, string>();
-    const add = (raw?: string | null) => {
-      const key = normalizeCategory(raw);
-      if (key && !map.has(key)) map.set(key, (raw as string).trim());
-    };
-    categories.forEach(add);
-    add(product?.category);
-    return Array.from(map, ([key, label]) => ({ key, label }));
-  }, [categories, product?.category]);
-  const [categoryChoice, setCategoryChoice] = useState(
-    product?.category ? normalizeCategory(product.category) : ""
+  // category: chosen from the categories list only (no free text). Manage the list
+  // under Admin > Categories.
+  // Preselect only an EXACT match with a category in the list. An old value such as
+  // "Panjabi" or "T-Shirts" that is not in the list leaves the dropdown empty, so the
+  // maintainer must choose one (never silently the first).
+  const storedCategory: string = product?.category ?? "";
+  const storedCategoryValid = categories.some((c) => c.slug === storedCategory);
+  const [categoryChoice, setCategoryChoice] = useState(storedCategoryValid ? storedCategory : "");
+  const categoryOptions = useMemo(
+    () => categories.filter((c) => c.isActive || c.slug === categoryChoice),
+    [categories, categoryChoice]
   );
-  const [newCategory, setNewCategory] = useState("");
 
   // images
   const [existingMain, setExistingMain] = useState<string | null>(product?.main_image ?? null);
@@ -269,10 +264,6 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
     const r = parseWholeNumber(price, { required: true });
     return r.ok && r.value != null ? `= ৳${r.value.toLocaleString("en-US")}` : "";
   }, [price]);
-  const categoryHint =
-    categoryChoice === NEW_CATEGORY && newCategory.trim()
-      ? `Will be saved as “${normalizeCategory(newCategory)}”`
-      : "";
 
   const focusFirstError = (errs: ProductFieldErrors) => {
     const first = FIELD_ORDER.find((k) => errs[k]);
@@ -292,9 +283,9 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
 
     // Client-side quick checks (server re-validates everything)
     const local: ProductFieldErrors = {};
-    const categoryValue = categoryChoice === NEW_CATEGORY ? newCategory : categoryChoice;
+    const categoryValue = categoryChoice;
     if (!name.trim()) local.name = "Product name is required.";
-    if (!normalizeCategory(categoryValue)) local.category = "Please choose or add a category.";
+    if (!categoryValue) local.category = "Please choose a category from the list.";
     const p = parseWholeNumber(price, { required: true, label: "Price" });
     if (!p.ok) local.price = p.error;
     const o = parseWholeNumber(originalPrice, { label: "Original price" });
@@ -346,7 +337,6 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
     fd.set("sizingAndFit", sizingAndFit);
     fd.set("materialsAndCare", materialsAndCare);
     if (isFeatured) fd.set("isFeatured", "on");
-    if (displayOnHomepage) fd.set("displayOnHomepage", "on");
     if (isHero) {
       fd.set("isHero", "on");
       fd.set("heroOrder", heroOrder);
@@ -420,23 +410,22 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
               onChange={(e) => setCategoryChoice(e.target.value)}
               className={`${selectClass} ${invalid("category")}`}
             >
-              <option value="" className="bg-black text-white">Select a category</option>
+              <option value="" className="bg-black text-white">Choose a category</option>
               {categoryOptions.map((c) => (
-                <option key={c.key} value={c.key} className="bg-black text-white">{c.label}</option>
+                <option key={c.slug} value={c.slug} className="bg-black text-white">
+                  {c.name}{c.isActive ? "" : " (hidden)"}
+                </option>
               ))}
-              <option value={NEW_CATEGORY} className="bg-black text-white">+ New category…</option>
             </select>
-            {categoryChoice === NEW_CATEGORY && (
-              <div className="mt-2">
-                <AdminInput
-                  value={newCategory}
-                  onChange={(e: any) => setNewCategory(e.target.value)}
-                  placeholder="New category name, e.g. Jackets"
-                  aria-label="New category name"
-                />
-                {categoryHint && <p className="mt-1 text-xs text-muted-foreground">{categoryHint}</p>}
-              </div>
+            {storedCategory && !storedCategoryValid && (
+              <p className="mt-1 text-xs text-amber-400">
+                This product&apos;s old category &ldquo;{storedCategory}&rdquo; is not in the list. Choose a category, then Save.
+              </p>
             )}
+            <p className="mt-1 text-xs text-muted-foreground">
+              Need a new category? Add it under{" "}
+              <a href="/admin/categories" className="underline" target="_blank" rel="noreferrer">Categories</a> first.
+            </p>
             <FieldError id="field-category" message={errors.category} />
           </div>
 
@@ -710,14 +699,9 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
             </span>
           </label>
 
-          {/* Just for You */}
-          <label className="flex items-start gap-3 min-h-[44px] cursor-pointer rounded-xl border border-white/10 p-3">
-            <input type="checkbox" className="mt-1 w-5 h-5" checked={displayOnHomepage} onChange={(e) => setDisplayOnHomepage(e.target.checked)} />
-            <span>
-              <span className="font-medium">&quot;Just for You&quot; section (lower on the homepage)</span>
-              <span className="block text-xs text-muted-foreground">A grid of hand-picked products. No limit; shown even at stock 0.</span>
-            </span>
-          </label>
+          <p className="text-xs text-muted-foreground">
+            The &quot;Just For You&quot; list at the bottom of the homepage fills itself: every product that is in stock appears there, newest first.
+          </p>
         </Section>
 
         {/* More details */}

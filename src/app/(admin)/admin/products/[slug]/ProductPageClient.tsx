@@ -12,7 +12,7 @@ export default function ProductPageClient() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isNew, setIsNew] = useState(false);
-  const [categories, setCategories] = useState<string[]>([]);
+  const [categories, setCategories] = useState<Array<{ slug: string; name: string; isActive: boolean }>>([]);
 
   useEffect(() => {
     async function fetchProduct() {

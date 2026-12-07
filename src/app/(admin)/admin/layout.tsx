@@ -84,26 +84,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <p className="block px-4 py-2.5 rounded-lg hover:bg-white/5 text-sm transition-colors text-soft-white/90 hover:text-white">Products</p>
               </Link>
             </li>
+            <li>
+              <Link href="/admin/categories" onClick={closeSidebar}>
+                <p className="block px-4 py-2.5 rounded-lg hover:bg-white/5 text-sm transition-colors text-soft-white/90 hover:text-white">Categories</p>
+              </Link>
+            </li>
           </ul>
 
-          <h3 className="px-4 py-2 text-[10px] uppercase text-muted-gold/70 font-bold tracking-widest mt-8 mb-2">Homepage Management</h3>
-          <ul className="space-y-1">
-            <li>
-              <Link href="/admin/homepage/lookbook" onClick={closeSidebar}>
-                <p className="block px-4 py-2.5 rounded-lg hover:bg-white/5 text-sm transition-colors text-soft-white/90 hover:text-white">Lookbook</p>
-              </Link>
-            </li>
-            <li>
-              <Link href="/admin/homepage/offers" onClick={closeSidebar}>
-                <p className="block px-4 py-2.5 rounded-lg hover:bg-white/5 text-sm transition-colors text-soft-white/90 hover:text-white">Featured Offers</p>
-              </Link>
-            </li>
-            <li>
-              <Link href="/admin/homepage/social" onClick={closeSidebar}>
-                <p className="block px-4 py-2.5 rounded-lg hover:bg-white/5 text-sm transition-colors text-soft-white/90 hover:text-white">Social Proof</p>
-              </Link>
-            </li>
-          </ul>
+          {/* Lookbook, Featured Offers and Social Proof are no longer shown on the
+              homepage, so their links are hidden (routes and data are untouched). */}
 
           <h3 className="px-4 py-2 text-[10px] uppercase text-muted-gold/70 font-bold tracking-widest mt-8 mb-2">Help</h3>
           <ul className="space-y-1">

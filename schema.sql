@@ -1,5 +1,10 @@
--- WARNING: This schema is for context only and is not meant to be run.
+-- Supabase schema export, pasted here for reference (last synced after running
+-- migrations 004, 005_categories.sql and 005b_categories_map.sql).
+-- WARNING: This file is for context only and is not meant to be run.
 -- Table order and constraints may not be valid for execution.
+-- It does not include indexes, RLS policies, triggers or sequences. Those live in
+-- supabase/migrations/. Types shown as ARRAY are text[] columns.
+-- products.category -> categories.slug is ON UPDATE/DELETE RESTRICT (see 005b).
 
 CREATE TABLE public.orders (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -59,7 +64,8 @@ CREATE TABLE public.products (
   hero_order integer,
   hero_image_desktop text,
   hero_image_mobile text,
-  CONSTRAINT products_pkey PRIMARY KEY (id)
+  CONSTRAINT products_pkey PRIMARY KEY (id),
+  CONSTRAINT products_category_fk FOREIGN KEY (category) REFERENCES public.categories(slug)
 );
 CREATE TABLE public.featured_offers (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -92,4 +98,13 @@ CREATE TABLE public.social_posts (
   created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
   updated_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
   CONSTRAINT social_posts_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.categories (
+  slug text NOT NULL CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text),
+  name text NOT NULL CHECK (length(TRIM(BOTH FROM name)) >= 1 AND length(TRIM(BOTH FROM name)) <= 60),
+  sort_order integer NOT NULL DEFAULT 0,
+  is_active boolean NOT NULL DEFAULT true,
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT categories_pkey PRIMARY KEY (slug)
 );
