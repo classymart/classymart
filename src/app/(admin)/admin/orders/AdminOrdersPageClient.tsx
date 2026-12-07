@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { Phone } from 'lucide-react';
 import { AdminTableSkeleton } from '@/components/skeletons/AdminTableSkeleton';
 import {
@@ -147,6 +148,13 @@ function OrderCard({
           </button>
         </div>
       )}
+
+      <Link
+        href={`/admin/orders/${order.id}`}
+        className="flex min-h-[44px] w-full items-center justify-center rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-3 font-semibold text-gray-800 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700"
+      >
+        Details
+      </Link>
     </article>
   );
 }
