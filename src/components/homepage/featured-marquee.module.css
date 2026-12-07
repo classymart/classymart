@@ -1,0 +1,158 @@
+/* Featured Products strip: CSS-only continuous scroll, tilted pastel cards.
+   Card tints live in ONE place (the palette vars below) so a later theme
+   change (e.g. cream) only needs to edit these lines. Text colors come from
+   the site's theme tokens in the markup (text-foreground etc.). */
+
+.palette {
+  --t0: hsl(12 60% 90%); /* blush  */
+  --t1: hsl(100 20% 86%); /* sage   */
+  --t2: hsl(38 40% 88%); /* sand   */
+  --t3: hsl(205 45% 89%); /* sky    */
+  --t4: hsl(270 35% 90%); /* lilac  */
+  --t5: hsl(45 70% 88%); /* butter */
+  --gap: 16px;
+  --card-w: 200px;
+  --secs-per-card: 6s;
+}
+
+/* Dark mode: deep, muted tints so light text stays readable and the strip
+   does not glare against the dark page. */
+:global(.dark) .palette {
+  --t0: hsl(12 25% 22%);
+  --t1: hsl(100 12% 21%);
+  --t2: hsl(38 18% 21%);
+  --t3: hsl(205 22% 21%);
+  --t4: hsl(270 15% 23%);
+  --t5: hsl(45 25% 21%);
+}
+
+@media (min-width: 1024px) {
+  .palette {
+    --gap: 24px;
+    --card-w: 260px;
+    --secs-per-card: 5s;
+  }
+}
+
+/* Clipping window. Vertical padding keeps tilted corners / hover lift from
+   being cut; overflow hidden guarantees no horizontal page overflow. */
+.viewport {
+  overflow: hidden;
+  padding: 32px 0;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 4%, #000 96%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 4%, #000 96%, transparent 100%);
+}
+
+.track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: scroll-left linear infinite;
+  animation-duration: calc(var(--n) * var(--secs-per-card));
+}
+
+/* Two identical halves; trailing padding == gap so -50% lands exactly on the seam. */
+.half {
+  display: flex;
+  gap: var(--gap);
+  padding-right: var(--gap);
+}
+
+@keyframes scroll-left {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* Pause: hover (real pointers only), keyboard focus, touch (set by the client wrapper). */
+@media (hover: hover) {
+  .viewport:hover .track {
+    animation-play-state: paused;
+  }
+}
+.viewport:focus-within .track,
+.viewport[data-paused="true"] .track {
+  animation-play-state: paused;
+}
+
+.card {
+  display: block;
+  flex: none;
+  width: var(--card-w);
+  padding: 12px;
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.card[data-tilt="a"] {
+  --tilt: 1.5deg;
+}
+.card[data-tilt="b"] {
+  --tilt: -1.5deg;
+}
+.card:hover,
+.card:focus-visible {
+  transform: rotate(0deg) translateY(-6px);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.22);
+  outline: none;
+}
+.card:focus-visible {
+  box-shadow: 0 0 0 2px hsl(var(--foreground)), 0 12px 28px rgb(0 0 0 / 0.22);
+}
+
+.card[data-tone="0"] { background: var(--t0); }
+.card[data-tone="1"] { background: var(--t1); }
+.card[data-tone="2"] { background: var(--t2); }
+.card[data-tone="3"] { background: var(--t3); }
+.card[data-tone="4"] { background: var(--t4); }
+.card[data-tone="5"] { background: var(--t5); }
+
+/* Rounded photo frame with soft shadow. translateZ(0) avoids Safari
+   radius-clipping glitches under transforms. */
+.photo {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.18);
+  transform: translateZ(0);
+}
+
+/* Static layout used when there are fewer than 3 featured products. */
+.staticRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+  padding: 32px 0;
+}
+
+/* Reduced motion: no autoplay. The strip becomes a manually scrollable,
+   swipeable row of the real cards only (repeats/copies hidden). */
+@media (prefers-reduced-motion: reduce) {
+  .viewport {
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    -webkit-mask-image: none;
+    mask-image: none;
+    scrollbar-width: none;
+  }
+  .viewport::-webkit-scrollbar {
+    display: none;
+  }
+  .track {
+    animation: none;
+    padding-left: var(--gap);
+  }
+  .card {
+    scroll-snap-align: center;
+    transition: none;
+  }
+  .copy {
+    display: none;
+  }
+}
