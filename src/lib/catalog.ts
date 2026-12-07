@@ -258,6 +258,49 @@ export async function getAllProducts(): Promise<Product[]> {
   return selectProducts((q) => q.order("created_at", { ascending: false }), "all");
 }
 
+/** Only what the admin products list renders (no descriptions, galleries or variants). */
+export interface AdminProductListRow {
+  id: string;
+  name: string;
+  slug: string;
+  category: string | null;
+  price: number;
+  originalPrice?: number;
+  stock: number;
+  isFeatured: boolean;
+  isHero: boolean;
+  heroImageDesktop?: string;
+  images: { main: string };
+}
+
+/** Slim, newest-first product list for /admin/products. */
+export async function getAdminProductList(): Promise<{ products: AdminProductListRow[]; error: string | null }> {
+  const { data, error } = await supabasePublic
+    .from("products")
+    .select("id, name, slug, category, price, original_price, stock, is_featured, is_hero, hero_image_desktop, main_image")
+    .order("created_at", { ascending: false });
+  if (error || !data) {
+    console.error("getAdminProductList failed:", error?.message);
+    return { products: [], error: "Failed to load products" };
+  }
+  return {
+    error: null,
+    products: data.map((row) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      category: row.category,
+      price: Number(row.price),
+      originalPrice: row.original_price == null ? undefined : Number(row.original_price),
+      stock: row.stock,
+      isFeatured: row.is_featured ?? false,
+      isHero: row.is_hero ?? false,
+      heroImageDesktop: row.hero_image_desktop || undefined,
+      images: { main: row.main_image ?? "" },
+    })),
+  };
+}
+
 /** Number of products (head/count query: no rows are transferred). 0 on error. */
 export async function getProductCount(): Promise<number> {
   const { count, error } = await supabasePublic

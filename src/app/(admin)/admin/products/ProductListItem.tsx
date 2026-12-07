@@ -7,9 +7,10 @@ import { Pencil, Trash2 } from "lucide-react";
 import { deleteProduct } from "@/actions/productActions";
 import { DeleteConfirmationDialog } from "@/components/admin/DeleteConfirmationDialog";
 import { sanitizeImageUrl } from "@/lib/utils";
+import type { AdminProductListRow } from "@/lib/catalog";
 
 interface ProductListItemProps {
-  product: any;
+  product: AdminProductListRow;
 }
 
 const fmt = (n: unknown) => {
@@ -22,9 +23,9 @@ export function ProductListItem({ product }: ProductListItemProps) {
   const boundDeleteProduct = deleteProduct.bind(null, null);
 
   const stock = Number(product.stock) || 0;
-  const original = Number(product.original_price ?? product.originalPrice) || 0;
+  const original = Number(product.originalPrice) || 0;
   const price = Number(product.price) || 0;
-  const imageSrc = sanitizeImageUrl(product.images?.main ?? product.main_image);
+  const imageSrc = sanitizeImageUrl(product.images.main);
   const stockClass =
     stock <= 0 ? "text-red-400" : stock <= 5 ? "text-amber-400" : "text-muted-foreground";
   const stockLabel = stock <= 0 ? "Out of stock" : stock <= 5 ? `Only ${stock} left` : `${stock} in stock`;
