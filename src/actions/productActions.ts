@@ -6,31 +6,10 @@ import cloudinary from "@/lib/cloudinary"; // Assuming image uploads are involve
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAction } from "@/lib/auth/requireAdmin";
 import {
-  cleanText, hasImageSignature, makeSlug, MAX_GALLERY_IMAGES, normalizeCategory,
-  normalizeSwatches, parseSizes, parseWholeNumber, validateImageFile,
+  cleanText, makeSlug, MAX_GALLERY_IMAGES, normalizeCategory,
+  normalizeSwatches, parseSizes, parseWholeNumber,
 } from "@/lib/productInput";
-
-// Interface for upload result with publicId for rollback capability
-interface UploadResult {
-  url: string;
-  publicId: string;
-}
-
-// Helper function to upload an image to Cloudinary and return both URL and publicId
-async function uploadImageWithId(file: File): Promise<UploadResult> {
-  const arrayBuffer = await file.arrayBuffer();
-  const buffer = new Uint8Array(arrayBuffer);
-  const uploadResult: any = await new Promise((resolve, reject) => {
-    cloudinary.uploader.upload_stream({}, (error, result) => {
-      if (error) {
-        reject(error);
-        return;
-      }
-      resolve(result);
-    }).end(buffer);
-  });
-  return { url: uploadResult.secure_url, publicId: uploadResult.public_id };
-}
+import { checkImage, isFile, uploadImageWithId } from "@/lib/imageServer";
 
 // Extract publicId from Cloudinary URL
 // URL format: https://res.cloudinary.com/xxx/image/upload/v123/folder/abc123.jpg
@@ -54,7 +33,8 @@ async function deleteCloudinaryImages(publicIds: string[]): Promise<void> {
 export type ProductFieldErrors = Partial<
   Record<
     | "name" | "category" | "price" | "originalPrice" | "stock"
-    | "mainImage" | "galleryImages" | "sizes" | "colorSwatches",
+    | "mainImage" | "galleryImages" | "sizes" | "colorSwatches"
+    | "heroDesktopImage" | "heroMobileImage" | "heroOrder",
     string
   >
 >;
@@ -64,19 +44,6 @@ export interface ProductActionState {
   message?: string;
   error?: string;
   fieldErrors?: ProductFieldErrors;
-}
-
-function isFile(v: unknown): v is File {
-  return typeof v === "object" && v !== null && typeof (v as File).arrayBuffer === "function" && (v as File).size > 0;
-}
-
-// Server-side image check: type, size and real file signature.
-async function checkImage(file: File): Promise<string | null> {
-  const basic = validateImageFile(file);
-  if (basic) return basic;
-  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  if (!hasImageSignature(head)) return "File is not a valid JPG, PNG or WebP image.";
-  return null;
 }
 
 export async function createOrUpdateProduct(
@@ -146,19 +113,75 @@ export async function createOrUpdateProduct(
     }
   }
 
+  // --- Homepage hero banners ------------------------------------------------
+  const isHero = formData.get("isHero") === "on";
+  const heroDesktopEntry = formData.get("heroDesktopImage");
+  const heroMobileEntry = formData.get("heroMobileImage");
+  const heroDesktopFile = isFile(heroDesktopEntry) ? heroDesktopEntry : null;
+  const heroMobileFile = isFile(heroMobileEntry) ? heroMobileEntry : null;
+  const requestedHeroDesktopUrl = cleanText(formData.get("currentHeroDesktopUrl"));
+  const requestedHeroMobileUrl = cleanText(formData.get("currentHeroMobileUrl"));
+  const removeHeroMobile = formData.get("removeHeroMobile") === "1";
+
+  let heroOrder: number | null = null;
+  if (isHero) {
+    const raw = String(formData.get("heroOrder") ?? "").trim();
+    if (raw) {
+      const n = Number(raw);
+      if (Number.isInteger(n) && n >= 1 && n <= 99) heroOrder = n;
+      else fieldErrors.heroOrder = "Position must be a whole number from 1 to 99.";
+    }
+  }
+  if (heroDesktopFile) {
+    const err = await checkImage(heroDesktopFile);
+    if (err) fieldErrors.heroDesktopImage = `Desktop banner: ${err}`;
+  }
+  if (heroMobileFile) {
+    const err = await checkImage(heroMobileFile);
+    if (err) fieldErrors.heroMobileImage = `Mobile banner: ${err}`;
+  }
+
+  // Do the hero columns exist yet? (They are added by supabase/migrations/004_hero_banners.sql.)
+  // Until then, products still save normally; only ticking Hero is refused.
+  const heroProbe = await supabaseAdmin
+    .from("products")
+    .select("is_hero, hero_image_desktop, hero_image_mobile")
+    .limit(1);
+  const heroColumns = !heroProbe.error;
+  if (!heroColumns && isHero) {
+    fieldErrors.heroDesktopImage =
+      "Hero banners are not set up in the database yet. Ask your developer to run migration 004_hero_banners.sql.";
+  }
+
   // On edit, trust only URLs that already belong to the stored product.
   type ExistingRow = {
     slug: string; category: string | null; main_image: string | null; gallery_images: string[] | null;
+    hero_image_desktop?: string | null; hero_image_mobile?: string | null;
   };
   let existing = null as ExistingRow | null;
   if (productId) {
     const { data, error } = await supabaseAdmin
       .from("products")
-      .select("slug, category, main_image, gallery_images")
+      .select(
+        heroColumns
+          ? "slug, category, main_image, gallery_images, hero_image_desktop, hero_image_mobile"
+          : "slug, category, main_image, gallery_images"
+      )
       .eq("id", productId)
       .maybeSingle();
     if (error || !data) return { error: "Product not found. It may have been deleted." };
-    existing = data as ExistingRow;
+    existing = data as unknown as ExistingRow;
+  }
+  const existingHeroDesktop = existing?.hero_image_desktop ?? null;
+  const existingHeroMobile = existing?.hero_image_mobile ?? null;
+  const keptHeroDesktop =
+    existingHeroDesktop && requestedHeroDesktopUrl === existingHeroDesktop ? existingHeroDesktop : null;
+  const keptHeroMobile =
+    !removeHeroMobile && existingHeroMobile && requestedHeroMobileUrl === existingHeroMobile
+      ? existingHeroMobile
+      : null;
+  if (isHero && heroColumns && !heroDesktopFile && !keptHeroDesktop && !fieldErrors.heroDesktopImage) {
+    fieldErrors.heroDesktopImage = "Hero needs a desktop banner. Upload one or untick Hero.";
   }
   const existingMain = existing?.main_image ?? null;
   const existingGallery = existing?.gallery_images ?? [];
@@ -191,6 +214,22 @@ export async function createOrUpdateProduct(
       newlyUploadedPublicIds.push(result.publicId);
     }
 
+    // Hero banners: new upload replaces the old one; unticking Hero keeps the saved banners.
+    let heroDesktopUrl: string | null = keptHeroDesktop;
+    let heroMobileUrl: string | null = keptHeroMobile;
+    if (heroColumns) {
+      if (heroDesktopFile) {
+        const result = await uploadImageWithId(heroDesktopFile);
+        heroDesktopUrl = result.url;
+        newlyUploadedPublicIds.push(result.publicId);
+      }
+      if (heroMobileFile) {
+        const result = await uploadImageWithId(heroMobileFile);
+        heroMobileUrl = result.url;
+        newlyUploadedPublicIds.push(result.publicId);
+      }
+    }
+
     // rating / review_count are intentionally not written: the DB defaults
     // apply on create and existing values are preserved on edit.
     const row = {
@@ -211,6 +250,14 @@ export async function createOrUpdateProduct(
       main_image: mainImageUrl,
       gallery_images: galleryImageUrls,
       color_swatches: colorSwatches,
+      ...(heroColumns
+        ? {
+            is_hero: isHero,
+            hero_order: isHero ? heroOrder : null,
+            hero_image_desktop: heroDesktopUrl,
+            hero_image_mobile: heroMobileUrl,
+          }
+        : {}),
     };
 
     let savedSlug: string;
@@ -244,6 +291,17 @@ export async function createOrUpdateProduct(
       if (!galleryImageUrls.includes(u)) {
         const id = extractPublicId(u);
         if (id) orphanIds.push(id);
+      }
+    }
+    if (heroColumns) {
+      for (const [oldUrl, newUrl] of [
+        [existingHeroDesktop, heroDesktopUrl],
+        [existingHeroMobile, heroMobileUrl],
+      ] as const) {
+        if (oldUrl && oldUrl !== newUrl) {
+          const id = extractPublicId(oldUrl);
+          if (id) orphanIds.push(id);
+        }
       }
     }
     if (orphanIds.length > 0) await deleteCloudinaryImages(orphanIds);
@@ -301,6 +359,12 @@ export async function deleteProduct(prevState: any, formData: FormData) {
       .eq("id", productId)
       .single();
     if (fetchError) throw fetchError;
+    // Hero banners (column may not exist before migration 004): best effort.
+    const { data: heroRow } = await supabaseAdmin
+      .from("products")
+      .select("hero_image_desktop, hero_image_mobile")
+      .eq("id", productId)
+      .maybeSingle();
 
     const productSlug = existing.slug as string | null;
     const productCategory = existing.category as string | null;
@@ -324,6 +388,12 @@ export async function deleteProduct(prevState: any, formData: FormData) {
     for (const url of galleryImageUrls) {
       const id = extractPublicId(url);
       if (id) publicIdsToDelete.push(id);
+    }
+    for (const url of [heroRow?.hero_image_desktop, heroRow?.hero_image_mobile]) {
+      if (url) {
+        const id = extractPublicId(url as string);
+        if (id) publicIdsToDelete.push(id);
+      }
     }
     if (publicIdsToDelete.length > 0) {
       console.log("Deleting Cloudinary images:", publicIdsToDelete);

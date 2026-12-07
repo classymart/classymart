@@ -29,6 +29,12 @@ export function ProductListItem({ product }: ProductListItemProps) {
     stock <= 0 ? "text-red-400" : stock <= 5 ? "text-amber-400" : "text-muted-foreground";
   const stockLabel = stock <= 0 ? "Out of stock" : stock <= 5 ? `Only ${stock} left` : `${stock} in stock`;
 
+  // Where this product shows on the homepage.
+  const isHero = !!product.isHero;
+  const isFeatured = !!product.isFeatured;
+  const heroMissingBanner = isHero && !product.heroImageDesktop;
+  const hiddenOutOfStock = (isHero || isFeatured) && stock <= 0;
+
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-white/5">
       <div className="relative aspect-square bg-white/5">
@@ -43,6 +49,30 @@ export function ProductListItem({ product }: ProductListItemProps) {
 
       <div className="flex flex-1 flex-col gap-1 p-3">
         <h3 className="line-clamp-2 text-sm font-medium leading-snug">{product.name}</h3>
+        {(isHero || isFeatured) && (
+          <div className="flex flex-wrap gap-1" aria-label="Homepage placement">
+            {isHero && !heroMissingBanner && (
+              <span className="rounded-full bg-orange-500/20 px-2 py-0.5 text-[10px] font-semibold text-orange-300">
+                Hero
+              </span>
+            )}
+            {heroMissingBanner && (
+              <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                Hero · banner missing
+              </span>
+            )}
+            {isFeatured && (
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                Featured
+              </span>
+            )}
+            {hiddenOutOfStock && (
+              <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                Hidden · out of stock
+              </span>
+            )}
+          </div>
+        )}
         {product.category && (
           <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
             {product.category}

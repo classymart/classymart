@@ -86,6 +86,11 @@ export default function ProductsPageContent() {
     );
   }
 
+  // What the homepage will actually show right now.
+  const heroLive = products.filter((p) => p.isHero && p.heroImageDesktop && Number(p.stock) > 0).length;
+  const heroNeedsBanner = products.filter((p) => p.isHero && !p.heroImageDesktop).length;
+  const featuredLive = products.filter((p) => p.isFeatured && Number(p.stock) > 0).length;
+
   const q = query.trim().toLowerCase();
   const visible = q
     ? products.filter((p) =>
@@ -117,6 +122,23 @@ export default function ProductsPageContent() {
           Add Product
         </Link>
       </div>
+
+      {products.length > 0 && (
+        <div className="mb-4 space-y-2 text-sm">
+          <p className="text-muted-foreground">
+            On the homepage now: <strong className="text-foreground">Hero {heroLive}</strong> ·{" "}
+            <strong className="text-foreground">Featured {featuredLive}</strong>
+          </p>
+          {heroLive === 0 && (
+            <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-300">
+              The hero is empty, so the homepage shows a plain &ldquo;Classy Mart&rdquo; panel. Open a product, tick
+              &ldquo;Hero banner&rdquo; and upload a banner to fill it.
+              {heroNeedsBanner > 0 &&
+                ` ${heroNeedsBanner} product${heroNeedsBanner > 1 ? "s are" : " is"} marked Hero but missing a desktop banner.`}
+            </p>
+          )}
+        </div>
+      )}
 
       {products.length === 0 ? (
         <div className="rounded-2xl border border-white/10 bg-white/5 py-12 text-center">

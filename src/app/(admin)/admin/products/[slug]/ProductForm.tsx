@@ -16,13 +16,12 @@ import { AdminTextarea } from "@/components/admin/AdminTextarea";
 import { ColorSwatchManager } from "@/components/admin/ColorSwatchManager";
 import {
   MAX_GALLERY_IMAGES,
-  MAX_IMAGE_BYTES,
-  MAX_ORIGINAL_IMAGE_BYTES,
   normalizeCategory,
   parseSizes,
   parseWholeNumber,
-  validateImageFile,
 } from "@/lib/productInput";
+import { useImageCompression } from "@/hooks/useImageCompression";
+import { bannerAdviceBn, describeResultBn, type PresetName } from "@/lib/imageCompress";
 
 interface ProductFormProps {
   product: any | null;
@@ -33,32 +32,15 @@ const NEW_CATEGORY = "__new__";
 const FIELD_ORDER: Array<keyof ProductFieldErrors> = [
   "name", "category", "price", "originalPrice", "stock",
   "mainImage", "galleryImages", "sizes", "colorSwatches",
+  "heroDesktopImage", "heroMobileImage", "heroOrder",
 ];
 
-// Downscale big phone photos in the browser (no dependencies) so uploads stay small.
-async function prepareImage(file: File): Promise<File> {
-  const typeErr = validateImageFile(file, MAX_ORIGINAL_IMAGE_BYTES);
-  if (typeErr) throw new Error(typeErr);
-  if (file.size <= 1.5 * 1024 * 1024) return file;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob: Blob | null = await new Promise((res) => canvas.toBlob(res, "image/webp", 0.85));
-    if (blob && blob.type === "image/webp" && blob.size < file.size) {
-      return new File([blob], file.name.replace(/\.\w+$/, "") + ".webp", { type: "image/webp" });
-    }
-  } catch {
-    /* fall through to the original file */
-  }
-  if (file.size > MAX_IMAGE_BYTES) {
-    throw new Error(`Image is too large (max ${MAX_IMAGE_BYTES / 1024 / 1024} MB).`);
-  }
-  return file;
-}
+// Banner art guide (keep in sync with src/components/homepage/hero.module.css).
+const HERO_DESKTOP = { ratio: 3, minWidth: 1200, label: "3:1" };
+const HERO_MOBILE = { ratio: 4 / 3, minWidth: 720, label: "4:3" };
+// Netlify limits request bodies (~6 MB). Every image is compressed in the browser first
+// (see src/lib/imageCompress.ts), so this is only a safety net.
+const MAX_REQUEST_BYTES = 5.5 * 1024 * 1024;
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -73,6 +55,48 @@ function Req() {
   return <span className="text-red-400" aria-hidden> *</span>;
 }
 
+function BannerField({
+  id, label, required, hint, ratioClass, preview, onFile, onRemove, error, advice, summary, disabled,
+}: {
+  id: string; label: string; required?: boolean; hint: string; ratioClass: string;
+  preview: string | null; onFile: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onRemove?: () => void; error?: string; advice?: string; summary?: string; disabled?: boolean;
+}) {
+  return (
+    <div>
+      <Label htmlFor={id}>{label}{required ? <Req /> : null}</Label>
+      <div className="mt-1 flex flex-wrap items-center gap-3">
+        {preview ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={preview} alt={`${label} preview`} className={`${ratioClass} rounded-lg border border-white/10 object-cover`} />
+        ) : (
+          <div className={`${ratioClass} rounded-lg border border-dashed border-muted-gold/30 flex items-center justify-center text-xs text-muted-foreground`}>
+            No banner
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <label
+            htmlFor={id}
+            className="cursor-pointer px-4 min-h-[44px] inline-flex items-center rounded-lg bg-white/10 border border-muted-gold/30 hover:bg-white/20"
+          >
+            {preview ? "Replace banner" : "Choose banner"}
+          </label>
+          {onRemove && preview ? (
+            <button type="button" onClick={onRemove} className="px-4 min-h-[44px] rounded-lg border border-white/10 hover:bg-white/10">
+              Remove
+            </button>
+          ) : null}
+        </div>
+        <input id={id} type="file" accept="image/jpeg,image/png,image/webp" onChange={onFile} disabled={disabled} className="sr-only" />
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+      {summary ? <p className="mt-1 text-xs text-green-400">{summary}</p> : null}
+      {advice ? <p className="mt-1 text-xs text-amber-400">{advice}</p> : null}
+      <FieldError id={id} message={error} />
+    </div>
+  );
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-4">
@@ -82,7 +106,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-interface NewImage { id: string; file: File; url: string }
+interface NewImage { id: string; file: File; url: string; summary?: string }
 
 const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) => {
   const router = useRouter();
@@ -104,6 +128,16 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
   const [materialsAndCare, setMaterialsAndCare] = useState(product?.materials_and_care ?? "");
   const [isFeatured, setIsFeatured] = useState(!!product?.is_featured);
   const [displayOnHomepage, setDisplayOnHomepage] = useState(!!product?.display_on_homepage);
+  const [isHero, setIsHero] = useState(!!product?.is_hero);
+  const [heroOrder, setHeroOrder] = useState(
+    product?.hero_order != null ? String(product.hero_order) : ""
+  );
+  const [existingHeroDesktop, setExistingHeroDesktop] = useState<string | null>(product?.hero_image_desktop ?? null);
+  const [existingHeroMobile, setExistingHeroMobile] = useState<string | null>(product?.hero_image_mobile ?? null);
+  const [newHeroDesktop, setNewHeroDesktop] = useState<NewImage | null>(null);
+  const [newHeroMobile, setNewHeroMobile] = useState<NewImage | null>(null);
+  const [removeHeroMobile, setRemoveHeroMobile] = useState(false);
+  const [heroAdvice, setHeroAdvice] = useState<{ desktop?: string; mobile?: string }>({});
   const [colorSwatches, setColorSwatches] = useState<Array<{ name: string; hex: string }>>(
     Array.isArray(product?.color_swatches) ? product.color_swatches : []
   );
@@ -145,47 +179,77 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
     return () => urls.forEach((u) => URL.revokeObjectURL(u));
   }, []);
 
-  const makeImage = (file: File): NewImage => {
+  const makeImage = (file: File, summary?: string): NewImage => {
     const url = URL.createObjectURL(file);
     urlsRef.current.push(url);
-    return { id: `${file.name}-${url}`, file, url };
+    return { id: `${file.name}-${url}`, file, url, summary };
   };
 
   const setError = (field: keyof ProductFieldErrors, message?: string) =>
     setErrors((prev) => ({ ...prev, [field]: message }));
 
+  // Every picked photo is compressed in the browser first, one at a time.
+  // `compressing` disables the save button and the file inputs meanwhile.
+  const { busy: compressing, run: compress } = useImageCompression();
+  const [progress, setProgress] = useState<string | null>(null);
+
   const onMainChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
-    try {
-      const ready = await prepareImage(f);
-      setNewMain(makeImage(ready));
-      setError("mainImage", undefined);
-    } catch (err: any) {
-      setError("mainImage", err.message);
-    }
+    setProgress("ছবি ছোট করা হচ্ছে…");
+    const out = await compress(f, "product");
+    setProgress(null);
+    if (!out.ok) return setError("mainImage", out.error);
+    setNewMain(makeImage(out.result.file, describeResultBn(out.result)));
+    setError("mainImage", undefined);
   };
+
+  const onHeroBannerChange =
+    (kind: "desktop" | "mobile") => async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      if (!f) return;
+      const field = kind === "desktop" ? "heroDesktopImage" : "heroMobileImage";
+      const preset: PresetName = kind === "desktop" ? "heroDesktop" : "heroMobile";
+      setProgress("ব্যানার ছোট করা হচ্ছে…");
+      const out = await compress(f, preset);
+      setProgress(null);
+      if (!out.ok) return setError(field, out.error);
+      // Shape and size warnings are checked on the compressed result (same shape as the original).
+      const advice = bannerAdviceBn(out.result, kind === "desktop" ? HERO_DESKTOP : HERO_MOBILE);
+      const img = makeImage(out.result.file, describeResultBn(out.result));
+      if (kind === "desktop") setNewHeroDesktop(img);
+      else {
+        setNewHeroMobile(img);
+        setRemoveHeroMobile(false);
+      }
+      setHeroAdvice((prev) => ({ ...prev, [kind]: advice }));
+      setError(field, undefined);
+    };
 
   const onGalleryChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
     const room = MAX_GALLERY_IMAGES - existingGallery.length - newGallery.length;
     if (files.length > room) {
-      setError("galleryImages", `At most ${MAX_GALLERY_IMAGES} gallery images (room for ${Math.max(room, 0)} more).`);
+      setError("galleryImages", `সর্বোচ্চ ${MAX_GALLERY_IMAGES}টি গ্যালারি ছবি (আর ${Math.max(room, 0)}টি দেওয়া যাবে)।`);
       files.length = Math.max(room, 0);
     } else {
       setError("galleryImages", undefined);
     }
-    const added: NewImage[] = [];
-    for (const f of files) {
-      try {
-        added.push(makeImage(await prepareImage(f)));
-      } catch (err: any) {
-        setError("galleryImages", `${f.name}: ${err.message}`);
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      setProgress(`ছবি ছোট করা হচ্ছে… (${i + 1}/${files.length})`);
+      const out = await compress(f, "product"); // sequential on purpose: low memory on phones
+      if (!out.ok) {
+        setError("galleryImages", `${f.name}: ${out.error}`);
+        continue;
       }
+      const img = makeImage(out.result.file, describeResultBn(out.result));
+      setNewGallery((prev) => [...prev, img]);
     }
-    if (added.length) setNewGallery((prev) => [...prev, ...added]);
+    setProgress(null);
   };
 
   // sizes tag input
@@ -196,6 +260,11 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
   };
 
   // live hints
+  const stockIsZero = (() => {
+    const r = parseWholeNumber(stock, { label: "Stock" });
+    return r.ok && (r.value ?? 0) <= 0;
+  })();
+
   const priceHint = useMemo(() => {
     const r = parseWholeNumber(price, { required: true });
     return r.ok && r.value != null ? `= ৳${r.value.toLocaleString("en-US")}` : "";
@@ -216,6 +285,10 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isPending) return;
+    if (compressing) {
+      toast.error("ছবি ছোট করা শেষ হওয়া পর্যন্ত অপেক্ষা করুন।");
+      return;
+    }
 
     // Client-side quick checks (server re-validates everything)
     const local: ProductFieldErrors = {};
@@ -229,6 +302,23 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
     const s = parseWholeNumber(stock, { label: "Stock" });
     if (!s.ok) local.stock = s.error;
     if (!newMain && !existingMain) local.mainImage = "A main image is required.";
+    if (isHero) {
+      if (!newHeroDesktop && !existingHeroDesktop) {
+        local.heroDesktopImage = "Hero needs a desktop banner. Upload one or untick Hero.";
+      }
+      const ho = heroOrder.trim();
+      if (ho && !(/^\d+$/.test(ho) && Number(ho) >= 1 && Number(ho) <= 99)) {
+        local.heroOrder = "Position must be a whole number from 1 to 99.";
+      }
+      const bannerBytes =
+        (newHeroDesktop?.file.size ?? 0) + (newHeroMobile?.file.size ?? 0);
+      const totalBytes =
+        bannerBytes + (newMain?.file.size ?? 0) + newGallery.reduce((n, g) => n + g.file.size, 0);
+      if (bannerBytes > 0 && totalBytes > MAX_REQUEST_BYTES && !local.heroDesktopImage) {
+        local.heroDesktopImage =
+          "Too many large images for one save. Save the product first, then edit it to add the banners.";
+      }
+    }
     if (errors.mainImage && newMain === null && !existingMain) local.mainImage = errors.mainImage;
     if (Object.keys(local).length) {
       setErrors(local);
@@ -257,6 +347,17 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
     fd.set("materialsAndCare", materialsAndCare);
     if (isFeatured) fd.set("isFeatured", "on");
     if (displayOnHomepage) fd.set("displayOnHomepage", "on");
+    if (isHero) {
+      fd.set("isHero", "on");
+      fd.set("heroOrder", heroOrder);
+    }
+    if (product) {
+      fd.set("currentHeroDesktopUrl", existingHeroDesktop ?? "");
+      fd.set("currentHeroMobileUrl", existingHeroMobile ?? "");
+    }
+    if (removeHeroMobile) fd.set("removeHeroMobile", "1");
+    if (newHeroDesktop) fd.set("heroDesktopImage", newHeroDesktop.file);
+    if (newHeroMobile) fd.set("heroMobileImage", newHeroMobile.file);
     if (newMain) fd.set("mainImage", newMain.file);
     newGallery.forEach((g) => fd.append("galleryImages", g.file));
 
@@ -407,10 +508,12 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 onChange={onMainChange}
+                disabled={compressing}
                 className="sr-only"
               />
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">JPG, PNG or WebP. Large photos are shrunk automatically (max {MAX_IMAGE_BYTES / 1024 / 1024} MB).</p>
+            <p className="mt-1 text-xs text-muted-foreground">JPG, PNG or WebP. ফোনের বড় ছবি দিলেও চলবে, নিজে থেকেই ছোট হয়ে যাবে।</p>
+            {newMain?.summary ? <p className="mt-1 text-xs text-green-400">{newMain.summary}</p> : null}
             <FieldError id="field-mainImage" message={errors.mainImage} />
           </div>
 
@@ -433,6 +536,11 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
                 <div key={img.id} className="relative aspect-square">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={img.url} alt="New gallery" className="w-full h-full object-cover rounded-lg border border-green-500/50" />
+                  {img.summary ? (
+                    <span className="absolute inset-x-0 bottom-0 rounded-b-lg bg-black/70 px-1 py-0.5 text-center text-[10px] leading-tight text-green-300">
+                      {img.summary}
+                    </span>
+                  ) : null}
                   <button
                     type="button"
                     aria-label="Remove image"
@@ -453,11 +561,18 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
                 multiple
                 accept="image/jpeg,image/png,image/webp"
                 onChange={onGalleryChange}
+                disabled={compressing}
                 className="sr-only"
               />
             </div>
             <FieldError id="field-galleryImages" message={errors.galleryImages} />
           </div>
+          {progress ? (
+            <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden />
+              {progress}
+            </p>
+          ) : null}
         </Section>
 
         {/* Variants */}
@@ -511,15 +626,97 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
           </div>
         </Section>
 
-        {/* Visibility */}
-        <Section title="Visibility">
-          <label className="flex items-center gap-3 min-h-[44px] cursor-pointer">
-            <input type="checkbox" className="w-5 h-5" checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} />
-            <span>Featured product</span>
+        {/* Homepage placement */}
+        <Section title="Homepage placement">
+          <p className="text-sm text-muted-foreground">
+            Choose where this product appears on the homepage. Products with stock 0 are never shown in the Hero or Featured strip.
+          </p>
+
+          {(isHero || isFeatured) && stockIsZero ? (
+            <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">
+              Stock is 0, so this product won&apos;t appear in the Hero or Featured strip until stock is added.
+            </p>
+          ) : null}
+
+          {/* Hero */}
+          <div className="rounded-xl border border-white/10 p-3 space-y-3">
+            <label className="flex items-start gap-3 min-h-[44px] cursor-pointer">
+              <input type="checkbox" className="mt-1 w-5 h-5" checked={isHero} onChange={(e) => setIsHero(e.target.checked)} />
+              <span>
+                <span className="font-medium">Hero banner (top of the homepage)</span>
+                <span className="block text-xs text-muted-foreground">
+                  A full-width image banner. Clicking it opens this product. Price and name are not drawn on the banner, so put them in the image.
+                </span>
+              </span>
+            </label>
+
+            {isHero && (
+              <div className="space-y-4 pl-0 sm:pl-8">
+                <BannerField
+                  id="field-heroDesktopImage"
+                  label="Desktop banner"
+                  required
+                  ratioClass="h-16 aspect-[3/1]"
+                  hint="1920 × 640 px (3:1) · JPG or WebP. বড় হলে নিজে থেকেই ছোট হবে। Keep the product and any text in the middle 80%."
+                  preview={newHeroDesktop?.url ?? existingHeroDesktop}
+                  onFile={onHeroBannerChange("desktop")}
+                  error={errors.heroDesktopImage}
+                  advice={heroAdvice.desktop}
+                  summary={newHeroDesktop?.summary}
+                  disabled={compressing}
+                />
+                <BannerField
+                  id="field-heroMobileImage"
+                  label="Mobile banner (recommended)"
+                  ratioClass="h-20 aspect-[4/3]"
+                  hint="1080 × 810 px (4:3) · JPG or WebP. বড় হলে নিজে থেকেই ছোট হবে। Without it, phones show the desktop banner cropped."
+                  preview={removeHeroMobile ? null : newHeroMobile?.url ?? existingHeroMobile}
+                  onFile={onHeroBannerChange("mobile")}
+                  onRemove={() => {
+                    setNewHeroMobile(null);
+                    setRemoveHeroMobile(true);
+                    setHeroAdvice((prev) => ({ ...prev, mobile: undefined }));
+                  }}
+                  error={errors.heroMobileImage}
+                  advice={heroAdvice.mobile}
+                  summary={newHeroMobile?.summary}
+                  disabled={compressing}
+                />
+                <div>
+                  <Label htmlFor="field-heroOrder">Position</Label>
+                  <AdminInput
+                    id="field-heroOrder"
+                    inputMode="numeric"
+                    value={heroOrder}
+                    onChange={(e: any) => setHeroOrder(e.target.value)}
+                    placeholder="1 = first. Leave empty to go last."
+                    aria-invalid={!!errors.heroOrder}
+                    className={`max-w-[14rem] ${invalid("heroOrder")}`}
+                  />
+                  <FieldError id="field-heroOrder" message={errors.heroOrder} />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Featured */}
+          <label className="flex items-start gap-3 min-h-[44px] cursor-pointer rounded-xl border border-white/10 p-3">
+            <input type="checkbox" className="mt-1 w-5 h-5" checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} />
+            <span>
+              <span className="font-medium">Featured strip (just under the hero)</span>
+              <span className="block text-xs text-muted-foreground">
+                Shows this product in the scrolling Featured strip, up to 12 products. A product that is in the hero is not repeated there.
+              </span>
+            </span>
           </label>
-          <label className="flex items-center gap-3 min-h-[44px] cursor-pointer">
-            <input type="checkbox" className="w-5 h-5" checked={displayOnHomepage} onChange={(e) => setDisplayOnHomepage(e.target.checked)} />
-            <span>Show in homepage &quot;Just for You&quot;</span>
+
+          {/* Just for You */}
+          <label className="flex items-start gap-3 min-h-[44px] cursor-pointer rounded-xl border border-white/10 p-3">
+            <input type="checkbox" className="mt-1 w-5 h-5" checked={displayOnHomepage} onChange={(e) => setDisplayOnHomepage(e.target.checked)} />
+            <span>
+              <span className="font-medium">&quot;Just for You&quot; section (lower on the homepage)</span>
+              <span className="block text-xs text-muted-foreground">A grid of hand-picked products. No limit; shown even at stock 0.</span>
+            </span>
           </label>
         </Section>
 
@@ -556,10 +753,11 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
         <div className="sticky bottom-0 z-20 -mx-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-background/95 backdrop-blur border-t border-muted-gold/20">
           <Button
             type="submit"
-            disabled={isPending}
+            disabled={isPending || compressing}
+            aria-busy={compressing}
             className="w-full min-h-[48px] rounded-lg bg-white text-black hover:bg-white/90 text-base font-semibold"
           >
-            {isPending ? "Saving…" : product ? "Save changes" : "Save product"}
+            {isPending ? "Saving…" : compressing ? "ছবি ছোট করা হচ্ছে…" : product ? "Save changes" : "Save product"}
           </Button>
         </div>
       </form>

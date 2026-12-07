@@ -55,6 +55,10 @@ CREATE TABLE public.products (
   review_count integer NOT NULL DEFAULT 0,
   created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
   updated_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  is_hero boolean NOT NULL DEFAULT false,
+  hero_order integer,
+  hero_image_desktop text,
+  hero_image_mobile text,
   CONSTRAINT products_pkey PRIMARY KEY (id)
 );
 CREATE TABLE public.featured_offers (

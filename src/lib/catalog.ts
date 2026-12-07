@@ -32,6 +32,10 @@ export interface ProductRow {
   stock: number;
   is_featured: boolean;
   display_on_homepage: boolean;
+  is_hero?: boolean;
+  hero_order?: number | null;
+  hero_image_desktop?: string | null;
+  hero_image_mobile?: string | null;
   rating: number | string | null;
   review_count: number | null;
   created_at: string;
@@ -95,6 +99,10 @@ function toProduct(row: ProductRow): Product {
     stock: row.stock ?? 0,
     isFeatured: row.is_featured ?? false,
     displayOnHomepage: row.display_on_homepage ?? false,
+    isHero: row.is_hero ?? false,
+    heroOrder: row.hero_order ?? undefined,
+    heroImageDesktop: row.hero_image_desktop || undefined,
+    heroImageMobile: row.hero_image_mobile || undefined,
     rating: Number(row.rating) || 0,
     reviewCount: row.review_count ?? 0,
     salePercentage:
@@ -156,6 +164,94 @@ export async function getFeaturedProducts(): Promise<Product[]> {
     (q) => q.eq("is_featured", true).order("created_at", { ascending: false }).limit(8),
     "featured"
   );
+}
+
+export interface HeroSlide {
+  id: string;
+  /** Used as the banner's alt text. */
+  name: string;
+  slug: string;
+  desktopImage: string;
+  /** Falls back to the desktop banner on small screens when null. */
+  mobileImage: string | null;
+}
+
+const isRemoteImage = (u?: string | null): u is string =>
+  !!u && isAllowedImageUrl(u) && !u.trim().startsWith("/");
+
+/**
+ * Homepage hero: ONLY products flagged is_hero that have a desktop banner,
+ * are in stock, ordered by hero_order. Empty => the page shows a plain brand
+ * panel. Also empty (never an error) if the hero migration has not been run.
+ */
+export async function getHeroProducts(limit = 5): Promise<HeroSlide[]> {
+  try {
+    const { data, error } = await supabasePublic
+      .from("products")
+      .select("id, name, slug, stock, hero_order, hero_image_desktop, hero_image_mobile, created_at")
+      .eq("is_hero", true)
+      .not("hero_image_desktop", "is", null)
+      .gt("stock", 0)
+      .order("hero_order", { ascending: true, nullsFirst: false })
+      .order("created_at", { ascending: false })
+      .limit(limit * 2);
+    if (error) throw error;
+
+    const slides: HeroSlide[] = [];
+    for (const row of (data ?? []) as any[]) {
+      if (!row.slug || !isRemoteImage(row.hero_image_desktop)) continue;
+      slides.push({
+        id: row.id,
+        name: row.name || "Product",
+        slug: row.slug,
+        desktopImage: row.hero_image_desktop.trim(),
+        mobileImage: isRemoteImage(row.hero_image_mobile) ? row.hero_image_mobile.trim() : null,
+      });
+      if (slides.length >= limit) break;
+    }
+    return slides;
+  } catch (error) {
+    console.error("Error fetching hero products:", error);
+    return [];
+  }
+}
+
+/**
+ * Featured strip: products with is_featured, in stock, newest first,
+ * skipping ids already shown (e.g. hero products).
+ */
+export async function getFeaturedSectionProducts(
+  excludeIds: string[] = [],
+  limit = 12
+): Promise<Product[]> {
+  const rows = await selectProducts(
+    (q) =>
+      q
+        .eq("is_featured", true)
+        .gt("stock", 0)
+        .order("created_at", { ascending: false })
+        .limit(limit + 12),
+    "featured section"
+  );
+  const skip = new Set(excludeIds);
+  return rows.filter((p) => !skip.has(p.id) && isRemoteImage(p.images.main)).slice(0, limit);
+}
+
+/** Newest in-stock products, skipping ids already shown higher on the page. */
+export async function getNewArrivalsProducts(
+  excludeIds: string[] = [],
+  limit = 8
+): Promise<Product[]> {
+  const rows = await selectProducts(
+    (q) =>
+      q
+        .gt("stock", 0)
+        .order("created_at", { ascending: false })
+        .limit(limit + 24),
+    "new arrivals"
+  );
+  const skip = new Set(excludeIds);
+  return rows.filter((p) => !skip.has(p.id) && isRemoteImage(p.images.main)).slice(0, limit);
 }
 
 export async function getJustForYouProducts(): Promise<Product[]> {

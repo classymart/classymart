@@ -20,6 +20,10 @@ export interface Product {
   stock: number;
   isFeatured?: boolean;
   displayOnHomepage?: boolean;
+  isHero?: boolean;
+  heroOrder?: number;
+  heroImageDesktop?: string;
+  heroImageMobile?: string;
   rating?: number;
   reviewCount?: number;
   salePercentage?: number;
