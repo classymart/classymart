@@ -153,7 +153,12 @@ const SheetContent = React.forwardRef<
     <SheetOverlay />
     <DialogPrimitive.Content
       ref={ref}
-      className={cn(sheetVariants({ position, size }), "w-[60%] sm:max-w-sm", className)}
+      className={cn(
+        sheetVariants({ position, size }),
+        // Side sheets only: top/bottom sheets keep their full width (w-full above).
+        position !== "top" && position !== "bottom" && "w-[60%] sm:max-w-sm",
+        className
+      )}
       {...props}
     >
       {children}
