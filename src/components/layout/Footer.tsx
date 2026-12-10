@@ -40,14 +40,15 @@ export function Footer() {
         <div className="grid grid-cols-2 gap-8 lg:grid-cols-4 lg:gap-12">
           {/* Column 1: Brand */}
           <div className="col-span-2 lg:col-span-1">
-            <Link href="/" className="inline-block">
+            <Link href="/" aria-label="Classy Mart Homepage" className="inline-flex items-center gap-2">
               <Image
-                src="/logo.png"
+                src="/logo-cm.jpeg"
                 alt="Classy Mart"
-                width={120}
-                height={40}
-                className="h-8 w-auto"
+                width={80}
+                height={80}
+                className="h-10 w-10 rounded-md object-cover"
               />
+              <span className="font-heading text-xl font-bold text-foreground">Classy Mart</span>
             </Link>
             <p className="mt-4 font-sans text-sm text-foreground/60 hover:text-foreground">
               Redefining modern fashion with curated collections for the contemporary wardrobe.
