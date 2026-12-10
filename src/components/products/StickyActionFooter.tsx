@@ -25,9 +25,6 @@ export function StickyActionFooter({ product, stock, selectedImage }: StickyActi
     if (!selectedSize) return;
     if (product.colorSwatches && product.colorSwatches.length > 0 && !selectedColor) return;
 
-    console.log('StickyActionFooter - Adding to cart - selectedColor:', selectedColor);
-    console.log('StickyActionFooter - Adding to cart - selectedImage:', selectedImage);
-
     addToCart({
       ...product,
       size: selectedSize,

@@ -109,10 +109,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({ product, selecte
             <button
               key={index}
               onClick={() => {
-                console.log('Desktop thumbnail clicked:', src);
-                console.log('Current selectedImage:', selectedImage);
                 setSelectedImage(src);
-                console.log('Called setSelectedImage with:', src);
               }}
               className={cn(
                 'relative aspect-square w-full overflow-hidden rounded-md transition-all',

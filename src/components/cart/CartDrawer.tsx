@@ -20,11 +20,9 @@ interface CartItemProps {
 }
 
 function CartItem({ item, removeFromCart, updateQuantity }: CartItemProps) {
-  console.log('CartItem item:', item);
   // THE CRITICAL FIX: Use the specific image selected by the user
   // Priority: item.image (selected) > item.images.main (default) > fallback
   const imageUrl = sanitizeImageUrl(item.image || item.images?.main || (item as any).image, "/logo.png");
-  console.log('Using image URL:', imageUrl);
   
   // Helper to get color name - handles both string and object
   const getColorName = (color?: string | { name: string; hex: string } | null | undefined) => {
@@ -41,8 +39,6 @@ function CartItem({ item, removeFromCart, updateQuantity }: CartItemProps) {
   
   const colorName = getColorName(item.color as any);
   const colorHex = getColorHex(item.color as any);
-  console.log('Color in cart:', item.color);
-  console.log('colorName:', colorName, 'colorHex:', colorHex);
 
   return (
     <li className="flex items-center gap-4">

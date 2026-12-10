@@ -54,10 +54,6 @@ export function ProductDetails({ product, stock, selectedImage }: ProductDetails
     if (!selectedSize) return;
     if (product.colorSwatches && product.colorSwatches.length > 0 && !selectedColor) return;
 
-    console.log('Adding to cart - selectedColor:', selectedColor);
-    console.log('Adding to cart - selectedImage:', selectedImage);
-    console.log('Is swatch object?', isSwatchObject(selectedColor));
-    
     addToCart({
       ...product,
       size: selectedSize,
