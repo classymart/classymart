@@ -15,7 +15,6 @@ import { getActiveCategories, getFeaturedSectionProducts, getHeroProducts, getHo
 import { FeaturedProductsSection } from '@/components/homepage/FeaturedProductsSection';
 import { HeroSection } from '@/components/homepage/HeroSection';
 import { JustForYouSection } from '@/components/homepage/JustForYouSection';
-import { CategoryPillLinks } from '@/components/shared/CategoryPillLinks';
 import { HomepageSkeleton } from '@/components/skeletons/HomepageSkeleton';
 
 async function HomeContent() {
@@ -34,13 +33,10 @@ async function HomeContent() {
     getActiveCategories(),
   ]);
 
-  // Order: hero, category pills, Featured strip, Just For You (+ big button), footer.
+  // Order: hero, Featured strip, Just For You (with its category pills + big button), footer.
   return (
     <>
       <HeroSection slides={heroSlides} />
-      <div className="mx-auto max-w-[1680px] pt-4 lg:px-6 lg:pt-5">
-        <CategoryPillLinks categories={categories} seeAll />
-      </div>
       <FeaturedProductsSection products={featuredProducts} />
       <JustForYouSection
         initialProducts={homeProducts}
