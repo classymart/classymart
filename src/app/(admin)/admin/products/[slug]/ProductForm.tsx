@@ -37,9 +37,10 @@ const FIELD_ORDER: Array<keyof ProductFieldErrors> = [
 // Banner art guide (keep in sync with src/components/homepage/hero.module.css).
 const HERO_DESKTOP = { ratio: 3, minWidth: 1200, label: "3:1" };
 const HERO_MOBILE = { ratio: 4 / 3, minWidth: 720, label: "4:3" };
-// Netlify limits request bodies (~6 MB). Every image is compressed in the browser first
-// (see src/lib/imageCompress.ts), so this is only a safety net.
-const MAX_REQUEST_BYTES = 5.5 * 1024 * 1024;
+// Netlify limits request bodies (~6 MB) and function time, so one save may carry at
+// most ~4 MB of new photos. Every image is compressed in the browser first (see
+// src/lib/imageCompress.ts); this check runs on every save as a safety net.
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -301,20 +302,27 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
       if (ho && !(/^\d+$/.test(ho) && Number(ho) >= 1 && Number(ho) <= 99)) {
         local.heroOrder = "Position must be a whole number from 1 to 99.";
       }
-      const bannerBytes =
-        (newHeroDesktop?.file.size ?? 0) + (newHeroMobile?.file.size ?? 0);
-      const totalBytes =
-        bannerBytes + (newMain?.file.size ?? 0) + newGallery.reduce((n, g) => n + g.file.size, 0);
-      if (bannerBytes > 0 && totalBytes > MAX_REQUEST_BYTES && !local.heroDesktopImage) {
-        local.heroDesktopImage =
-          "Too many large images for one save. Save the product first, then edit it to add the banners.";
-      }
+    }
+    // Total size of the NEW photos in this save (every save, not only Hero).
+    // Banner files are sent whenever picked, Hero ticked or not.
+    const bannerBytes = (newHeroDesktop?.file.size ?? 0) + (newHeroMobile?.file.size ?? 0);
+    let sizeMsg: string | null = null;
+    const totalUploadBytes =
+      bannerBytes + (newMain?.file.size ?? 0) + newGallery.reduce((n, g) => n + g.file.size, 0);
+    if (totalUploadBytes > MAX_UPLOAD_BYTES) {
+      const mb = (n: number) => (n / (1024 * 1024)).toFixed(1);
+      sizeMsg =
+        `Too many photos for one save (${mb(totalUploadBytes)} MB, limit ${mb(MAX_UPLOAD_BYTES)} MB). ` +
+        "Upload fewer photos at once: save with some of them, then edit the product to add the rest.";
+      if (newGallery.length > 0) local.galleryImages = sizeMsg;
+      else if (bannerBytes > 0) local.heroDesktopImage = sizeMsg;
+      else local.mainImage = sizeMsg;
     }
     if (errors.mainImage && newMain === null && !existingMain) local.mainImage = errors.mainImage;
     if (Object.keys(local).length) {
       setErrors(local);
       focusFirstError(local);
-      toast.error("Please fix the highlighted fields.");
+      toast.error(sizeMsg ?? "Please fix the highlighted fields.");
       return;
     }
 

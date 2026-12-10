@@ -20,9 +20,55 @@ function extractPublicId(url: string): string | null {
   return match ? match[1] : null;
 }
 
-// Delete images from Cloudinary by publicIds
+/**
+ * Public IDs of every image some product row still points at (main, gallery,
+ * hero desktop/mobile). Returns null when the table could not be read: callers
+ * must then delete nothing (a leftover file is harmless, a missing one is not).
+ */
+async function referencedPublicIds(): Promise<Set<string> | null> {
+  let res: { data: any[] | null; error: any } = await supabaseAdmin
+    .from("products")
+    .select("main_image, gallery_images, hero_image_desktop, hero_image_mobile");
+  if (res.error) {
+    // Hero columns missing (migration 004 not run yet): check the rest.
+    res = await supabaseAdmin.from("products").select("main_image, gallery_images");
+  }
+  if (res.error || !res.data) {
+    console.error("Could not read product images before deleting; nothing deleted:", res.error);
+    return null;
+  }
+  const ids = new Set<string>();
+  for (const row of res.data) {
+    const urls = [row.main_image, ...(row.gallery_images ?? []), row.hero_image_desktop, row.hero_image_mobile];
+    for (const u of urls) {
+      if (typeof u !== "string") continue;
+      const id = extractPublicId(u);
+      if (id) ids.add(id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * Delete images from Cloudinary, skipping any public ID that a product row
+ * still references (e.g. two overlapping saves of one product, or two rows
+ * sharing a URL). Never throws.
+ */
 async function deleteCloudinaryImages(publicIds: string[]): Promise<void> {
-  for (const publicId of publicIds) {
+  const unique = Array.from(new Set(publicIds));
+  if (unique.length === 0) return;
+  let stillUsed: Set<string> | null = null;
+  try {
+    stillUsed = await referencedPublicIds();
+  } catch (error) {
+    console.error("Could not read product images before deleting; nothing deleted:", error);
+  }
+  if (!stillUsed) return;
+  for (const publicId of unique) {
+    if (stillUsed.has(publicId)) {
+      console.warn(`Kept Cloudinary image ${publicId}: a product still uses it.`);
+      continue;
+    }
     try {
       await cloudinary.uploader.destroy(publicId);
     } catch (error) {
@@ -205,6 +251,11 @@ export async function createOrUpdateProduct(
 
   // Track newly uploaded images for rollback on error
   const newlyUploadedPublicIds: string[] = [];
+  // Once the row is written it points at the new uploads: from then on they
+  // must never be rolled back, whatever fails afterwards.
+  let dbWritten = false;
+  let savedSlug = "";
+  let orphanIds: string[] = [];
 
   try {
     let mainImageUrl: string | null = keptMainUrl;
@@ -266,7 +317,6 @@ export async function createOrUpdateProduct(
         : {}),
     };
 
-    let savedSlug: string;
     if (productId) {
       // Edit: the slug is intentionally NOT part of the update.
       const { data: updated, error } = await supabaseAdmin
@@ -276,6 +326,7 @@ export async function createOrUpdateProduct(
         .select("slug")
         .single();
       if (error) throw error;
+      dbWritten = true;
       savedSlug = updated.slug;
     } else {
       const { data: created, error } = await supabaseAdmin
@@ -284,11 +335,11 @@ export async function createOrUpdateProduct(
         .select("slug")
         .single();
       if (error) throw error;
+      dbWritten = true;
       savedSlug = created.slug;
     }
 
-    // Cleanup: remove images that were replaced or removed (best effort, after DB success)
-    const orphanIds: string[] = [];
+    // Images that were replaced or removed (deleted below, after the save).
     if (existingMain && existingMain !== mainImageUrl) {
       const id = extractPublicId(existingMain);
       if (id) orphanIds.push(id);
@@ -310,8 +361,30 @@ export async function createOrUpdateProduct(
         }
       }
     }
-    if (orphanIds.length > 0) await deleteCloudinaryImages(orphanIds);
+  } catch (error: any) {
+    console.error("Product save error:", error);
 
+    // ROLLBACK only if the row was NOT written. If it was, the row points at the
+    // new uploads and deleting them would leave the product with missing images:
+    // keep them and report the save as done (it is).
+    if (dbWritten) {
+      console.error("Product row was saved before the error; uploads kept:", newlyUploadedPublicIds);
+    } else {
+      if (newlyUploadedPublicIds.length > 0) {
+        console.log("Rolling back Cloudinary uploads:", newlyUploadedPublicIds);
+        await deleteCloudinaryImages(newlyUploadedPublicIds);
+      }
+      return saveErrorResult(error);
+    }
+  }
+
+  // --- After a successful save: best effort, never turns the save into an error.
+  try {
+    if (orphanIds.length > 0) await deleteCloudinaryImages(orphanIds);
+  } catch (error) {
+    console.error("Image cleanup after save failed (product is saved):", error);
+  }
+  try {
     revalidatePath("/");
     revalidatePath(`/products/${savedSlug}`);
     revalidatePath("/collections/all");
@@ -321,33 +394,30 @@ export async function createOrUpdateProduct(
       revalidatePath(`/collections/${existing.category}`);
     }
     revalidatePath("/admin/products");
-
-    return { success: true, message: "Product saved successfully!" };
-  } catch (error: any) {
-    console.error("Product save error:", error);
-
-    // ROLLBACK: Delete newly uploaded images from Cloudinary
-    if (newlyUploadedPublicIds.length > 0) {
-      console.log("Rolling back Cloudinary uploads:", newlyUploadedPublicIds);
-      await deleteCloudinaryImages(newlyUploadedPublicIds);
-    }
-
-    // 23505 = Postgres unique_violation (duplicate slug)
-    if (error?.code === "23505") {
-      return {
-        error: "A product with this name already exists.",
-        fieldErrors: { name: "A product with this name already exists (duplicate slug). Please use a different name." },
-      };
-    }
-    // Cloudinary errors carry http_code; keep the form data and say what failed
-    if (error?.http_code || /cloudinary|upload/i.test(String(error?.message))) {
-      return {
-        error: "Image upload failed. Your form is kept; please try again.",
-        fieldErrors: { mainImage: "Image upload failed. Please try again or use a smaller image." },
-      };
-    }
-    return { error: error?.message || "Failed to save product. Please check server logs." };
+  } catch (error) {
+    console.error("Revalidation after save failed (product is saved):", error);
   }
+
+  return { success: true, message: "Product saved successfully!" };
+}
+
+/** User-facing result for a save that failed before the product row was written. */
+function saveErrorResult(error: any): ProductActionState {
+  // 23505 = Postgres unique_violation (duplicate slug)
+  if (error?.code === "23505") {
+    return {
+      error: "A product with this name already exists.",
+      fieldErrors: { name: "A product with this name already exists (duplicate slug). Please use a different name." },
+    };
+  }
+  // Cloudinary errors carry http_code; keep the form data and say what failed
+  if (error?.http_code || /cloudinary|upload/i.test(String(error?.message))) {
+    return {
+      error: "Image upload failed. Your form is kept; please try again.",
+      fieldErrors: { mainImage: "Image upload failed. Please try again or use a smaller image." },
+    };
+  }
+  return { error: error?.message || "Failed to save product. Please check server logs." };
 }
 
 export async function deleteProduct(prevState: any, formData: FormData) {
