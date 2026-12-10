@@ -6,7 +6,6 @@ import {
   getActiveCategories,
   getCategoryBySlug,
   getCollectionPage,
-  getSizeFacets,
 } from "@/lib/catalog";
 import {
   hasActiveFilters,
@@ -21,7 +20,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbJsonLd, DEFAULT_OG_IMAGE, DEFAULT_TWITTER_IMAGE } from "@/lib/seo";
 
 // This page reads searchParams, so it renders per request. The database reads
-// inside getCollectionPage / getSizeFacets / getActiveCategories are cached
+// inside getCollectionPage / getActiveCategories are cached
 // (60 s, tagged), so repeated views do not hit Supabase every time.
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -70,7 +69,7 @@ export async function generateMetadata({ params }: CollectionPageProps): Promise
       images: DEFAULT_OG_IMAGE,
     },
     twitter: { card: "summary_large_image", title: name, description, images: DEFAULT_TWITTER_IMAGE },
-    // ?sort / ?size / ?min / ?max / ?page variants all canonicalise to the clean
+    // ?sort / ?min / ?max / ?page variants (and old ?size links) all canonicalise to the clean
     // category URL. No noindex: canonical + noindex contradict each other.
     alternates: { canonical: `/collections/${handle}` },
   };
@@ -81,10 +80,10 @@ export default async function CollectionPage({ params, searchParams }: Collectio
   const { name, known } = await resolveTitle(handle);
   if (!known) notFound();
 
+  // Old links with ?size= still work: parseCollectionQuery ignores unknown params.
   const query = parseCollectionQuery(searchParams);
-  const [{ products, total }, sizeOptions, categories] = await Promise.all([
+  const [{ products, total }, categories] = await Promise.all([
     getCollectionPage({ slug: handle, ...query }),
-    getSizeFacets(handle),
     getActiveCategories(),
   ]);
 
@@ -92,7 +91,7 @@ export default async function CollectionPage({ params, searchParams }: Collectio
   const from = total === 0 ? 0 : (query.page - 1) * COLLECTION_PAGE_SIZE + 1;
   const to = Math.min(total, from + products.length - 1);
   const basePath = `/collections/${handle}`;
-  // Keep sort and price when switching category; sizes differ per category.
+  // Keep sort and price when switching category.
   const pillSuffix = toQueryString({ sort: query.sort, min: query.min, max: query.max });
 
   return (
@@ -119,7 +118,7 @@ export default async function CollectionPage({ params, searchParams }: Collectio
           {name}
         </h1>
 
-        <CollectionShell sizeOptions={sizeOptions} total={total} from={from} to={to}>
+        <CollectionShell total={total} from={from} to={to}>
           {products.length > 0 ? (
             <ProductGrid products={products} />
           ) : (

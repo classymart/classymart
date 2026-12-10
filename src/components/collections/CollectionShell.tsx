@@ -20,7 +20,6 @@ import {
 } from "@/lib/collectionQuery";
 
 interface CollectionShellProps {
-  sizeOptions: string[];
   total: number;
   from: number;
   to: number;
@@ -32,9 +31,6 @@ const field =
 
 interface FilterFieldsProps {
   idPrefix: string;
-  sizeOptions: string[];
-  selectedSizes: string[];
-  onToggleSize: (size: string) => void;
   minText: string;
   maxText: string;
   onMinChange: (v: string) => void;
@@ -48,35 +44,6 @@ const digits = (v: string) => v.replace(/\D/g, "").slice(0, 8);
 function FilterFields(p: FilterFieldsProps) {
   return (
     <div className="space-y-6">
-      {p.sizeOptions.length > 0 && (
-        <fieldset>
-          <legend className="mb-3 text-sm font-semibold text-foreground">Size</legend>
-          <div className="flex flex-wrap gap-2">
-            {p.sizeOptions.map((size) => {
-              const checked = p.selectedSizes.includes(size);
-              return (
-                <label
-                  key={size}
-                  className={`flex h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg border px-3 text-sm transition-colors focus-within:ring-2 focus-within:ring-foreground ${
-                    checked
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border bg-background text-foreground hover:bg-secondary"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    className="sr-only"
-                    checked={checked}
-                    onChange={() => p.onToggleSize(size)}
-                  />
-                  {size}
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-      )}
-
       <fieldset>
         <legend className="mb-3 text-sm font-semibold text-foreground">Price (৳)</legend>
         <div className="flex items-center gap-2">
@@ -121,11 +88,9 @@ function FilterFields(p: FilterFieldsProps) {
 /** Desktop price inputs keep their own text; remounted (via key) when the URL changes. */
 function DesktopFilters({
   q,
-  sizeOptions,
   navigate,
 }: {
   q: ParsedCollectionQuery;
-  sizeOptions: string[];
   navigate: (next: Partial<ParsedCollectionQuery>) => void;
 }) {
   const [minText, setMinText] = useState(q.min?.toString() ?? "");
@@ -133,11 +98,6 @@ function DesktopFilters({
   return (
     <FilterFields
       idPrefix="d"
-      sizeOptions={sizeOptions}
-      selectedSizes={q.sizes}
-      onToggleSize={(s) =>
-        navigate({ sizes: q.sizes.includes(s) ? q.sizes.filter((x) => x !== s) : [...q.sizes, s] })
-      }
       minText={minText}
       maxText={maxText}
       onMinChange={setMinText}
@@ -149,18 +109,17 @@ function DesktopFilters({
   );
 }
 
-export function CollectionShell({ sizeOptions, total, from, to, children }: CollectionShellProps) {
+export function CollectionShell({ total, from, to, children }: CollectionShellProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
   const q = parseCollectionQuery(searchParams);
   const filtersOn = hasActiveFilters(q);
-  const activeCount = q.sizes.length + (q.min !== null || q.max !== null ? 1 : 0);
+  const activeCount = q.min !== null || q.max !== null ? 1 : 0;
 
   // Mobile sheet draft: nothing is applied until "Show results".
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [dSizes, setDSizes] = useState<string[]>([]);
   const [dMin, setDMin] = useState("");
   const [dMax, setDMax] = useState("");
 
@@ -172,14 +131,13 @@ export function CollectionShell({ sizeOptions, total, from, to, children }: Coll
   }
 
   function openSheet() {
-    setDSizes(q.sizes);
     setDMin(q.min?.toString() ?? "");
     setDMax(q.max?.toString() ?? "");
     setSheetOpen(true);
   }
 
   function applySheet() {
-    navigate({ sizes: dSizes, min: dMin ? Number(dMin) : null, max: dMax ? Number(dMax) : null });
+    navigate({ min: dMin ? Number(dMin) : null, max: dMax ? Number(dMax) : null });
     setSheetOpen(false);
   }
 
@@ -194,7 +152,6 @@ export function CollectionShell({ sizeOptions, total, from, to, children }: Coll
           <DesktopFilters
             key={`${q.min}-${q.max}`}
             q={q}
-            sizeOptions={sizeOptions}
             navigate={navigate}
           />
         </div>
@@ -244,17 +201,6 @@ export function CollectionShell({ sizeOptions, total, from, to, children }: Coll
         {/* Active filter chips */}
         {filtersOn && (
           <div className="mb-5 flex flex-wrap items-center gap-2">
-            {q.sizes.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => navigate({ sizes: q.sizes.filter((x) => x !== s) })}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm text-foreground hover:bg-secondary"
-                aria-label={`Remove size ${s} filter`}
-              >
-                Size {s} <X size={14} aria-hidden />
-              </button>
-            ))}
             {priceLabel && (
               <button
                 type="button"
@@ -267,7 +213,7 @@ export function CollectionShell({ sizeOptions, total, from, to, children }: Coll
             )}
             <button
               type="button"
-              onClick={() => navigate({ sizes: [], min: null, max: null })}
+              onClick={() => navigate({ min: null, max: null })}
               className="h-9 px-2 text-sm font-medium text-primary underline-offset-2 hover:underline"
             >
               Clear all
@@ -289,16 +235,11 @@ export function CollectionShell({ sizeOptions, total, from, to, children }: Coll
         >
           <SheetHeader className="px-5 pb-2 pt-5 text-left">
             <SheetTitle className="font-display text-xl">Filters</SheetTitle>
-            <SheetDescription className="sr-only">Filter products by size and price</SheetDescription>
+            <SheetDescription className="sr-only">Filter products by price</SheetDescription>
           </SheetHeader>
           <div className="flex-1 overflow-y-auto px-5 pb-4">
             <FilterFields
               idPrefix="m"
-              sizeOptions={sizeOptions}
-              selectedSizes={dSizes}
-              onToggleSize={(s) =>
-                setDSizes((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]))
-              }
               minText={dMin}
               maxText={dMax}
               onMinChange={setDMin}
@@ -309,7 +250,6 @@ export function CollectionShell({ sizeOptions, total, from, to, children }: Coll
             <button
               type="button"
               onClick={() => {
-                setDSizes([]);
                 setDMin("");
                 setDMax("");
               }}

@@ -1,6 +1,7 @@
 // Pure helpers for the collection page URL contract:
-//   ?sort=price-asc&min=500&max=2000&size=M,L&page=2
+//   ?sort=price-asc&min=500&max=2000&page=2
 // Every value is validated and clamped, so unknown or hostile input is ignored.
+// Unknown params (e.g. the removed ?size= filter from old links) are never read.
 
 import type { CollectionSort } from "@/lib/catalog";
 
@@ -12,13 +13,11 @@ export const SORT_OPTIONS: Array<{ value: CollectionSort; label: string }> = [
 
 const MAX_PRICE = 10_000_000;
 const MAX_PAGE = 500;
-const MAX_SIZES = 12;
 
 export interface ParsedCollectionQuery {
   sort: CollectionSort;
   min: number | null;
   max: number | null;
-  sizes: string[];
   page: number;
 }
 
@@ -45,19 +44,10 @@ export function parseCollectionQuery(raw: Raw): ParsedCollectionQuery {
   let max = parsePrice(first(raw, "max"));
   if (min !== null && max !== null && min > max) [min, max] = [max, min];
 
-  const sizes = Array.from(
-    new Set(
-      (first(raw, "size") ?? "")
-        .split(",")
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0 && s.length <= 20)
-    )
-  ).slice(0, MAX_SIZES);
-
   const pageNum = Number(first(raw, "page"));
   const page = Number.isInteger(pageNum) && pageNum >= 1 ? Math.min(pageNum, MAX_PAGE) : 1;
 
-  return { sort, min, max, sizes, page };
+  return { sort, min, max, page };
 }
 
 /** Query string for a parsed query (omits defaults). Returns "" or "?a=b". */
@@ -66,14 +56,13 @@ export function toQueryString(q: Partial<ParsedCollectionQuery>): string {
   if (q.sort && q.sort !== "newest") p.set("sort", q.sort);
   if (q.min !== null && q.min !== undefined) p.set("min", String(q.min));
   if (q.max !== null && q.max !== undefined) p.set("max", String(q.max));
-  if (q.sizes && q.sizes.length > 0) p.set("size", q.sizes.join(","));
   if (q.page && q.page > 1) p.set("page", String(q.page));
   const s = p.toString();
   return s ? `?${s}` : "";
 }
 
 export function hasActiveFilters(q: ParsedCollectionQuery): boolean {
-  return q.min !== null || q.max !== null || q.sizes.length > 0;
+  return q.min !== null || q.max !== null;
 }
 
 export function formatPriceRange(min: number | null, max: number | null): string {

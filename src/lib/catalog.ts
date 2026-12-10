@@ -532,7 +532,6 @@ export interface CollectionQuery {
   sort: CollectionSort;
   min: number | null;
   max: number | null;
-  sizes: string[];
   page: number;
 }
 
@@ -551,7 +550,6 @@ export const getCollectionPage = unstable_cache(
       let q: any = applyCategory(supabasePublic.from("products").select("*", { count: "exact" }), category);
       if (query.min !== null) q = q.gte("price", query.min);
       if (query.max !== null) q = q.lte("price", query.max);
-      if (query.sizes.length > 0) q = q.overlaps("sizes", query.sizes);
 
       if (query.sort === "price-asc") q = q.order("price", { ascending: true });
       else if (query.sort === "price-desc") q = q.order("price", { ascending: false });
@@ -566,35 +564,7 @@ export const getCollectionPage = unstable_cache(
       return { products: [], total: 0 };
     }
   },
-  ["collection-page-v1"],
-  { revalidate: 60, tags: ["products", "categories"] }
-);
-
-const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL", "4XL"];
-function sizeRank(s: string): number {
-  const i = SIZE_ORDER.indexOf(s.toUpperCase());
-  if (i >= 0) return i;
-  const n = Number(s);
-  return Number.isFinite(n) ? 100 + n : 1000;
-}
-
-/** Distinct sizes available inside a category (or all products). */
-export const getSizeFacets = unstable_cache(
-  async (slug: string): Promise<string[]> => {
-    try {
-      const category = slug === "all" ? null : await getCategoryBySlug(slug);
-      if (slug !== "all" && !category) return [];
-      const { data, error } = await applyCategory(supabasePublic.from("products").select("sizes"), category);
-      if (error) throw error;
-      const set = new Set<string>();
-      (data ?? []).forEach((r: { sizes: string[] | null }) => (r.sizes ?? []).forEach((s) => s && set.add(s)));
-      return Array.from(set).sort((a, b) => sizeRank(a) - sizeRank(b) || a.localeCompare(b));
-    } catch (error) {
-      console.error("Error fetching size facets:", error);
-      return [];
-    }
-  },
-  ["size-facets-v1"],
+  ["collection-page-v2"],
   { revalidate: 60, tags: ["products", "categories"] }
 );
 
