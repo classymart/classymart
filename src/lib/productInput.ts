@@ -61,6 +61,10 @@ export function parseSizes(raw: unknown): string[] {
   return out;
 }
 
+/** Customers must choose a size to add a product to the cart, so every product needs one. */
+export const SIZES_REQUIRED_MESSAGE =
+  "Add at least one size (for example M, L, XL or Free size). Customers must choose a size to order.";
+
 export const DEFAULT_SWATCH_HEX = "#9ca3af";
 
 export interface Swatch {

@@ -19,6 +19,7 @@ import {
   normalizeCategory,
   parseSizes,
   parseWholeNumber,
+  SIZES_REQUIRED_MESSAGE,
 } from "@/lib/productInput";
 import { useImageCompression } from "@/hooks/useImageCompression";
 import { bannerAdviceBn, describeResultBn, type PresetName } from "@/lib/imageCompress";
@@ -287,6 +288,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
     const categoryValue = categoryChoice;
     if (!name.trim()) local.name = "Product name is required.";
     if (!categoryValue) local.category = "Please choose a category from the list.";
+    if (parseSizes([...sizeTags, sizeDraft].join(",")).length === 0) local.sizes = SIZES_REQUIRED_MESSAGE;
     const p = parseWholeNumber(price, { required: true, label: "Price" });
     if (!p.ok) local.price = p.error;
     const o = parseWholeNumber(originalPrice, { label: "Original price" });
@@ -575,7 +577,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
         {/* Variants */}
         <Section title="Variants">
           <div>
-            <Label htmlFor="field-sizes">Sizes (optional)</Label>
+            <Label htmlFor="field-sizes">Sizes<Req /></Label>
             {sizeTags.length > 0 && (
               <ul className="flex flex-wrap gap-2 mb-2">
                 {sizeTags.map((t) => (
@@ -613,8 +615,12 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories = [] }) =
                 setSizeDraft("");
               }}
               placeholder="Type a size and press Enter, e.g. M, L, 42 cm"
+              aria-invalid={!!errors.sizes}
+              className={invalid("sizes")}
             />
-            <p className="mt-1 text-xs text-muted-foreground">Any text works (M, 42, 42 cm). Separate with comma, / or Enter.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              At least one size is needed: customers must pick a size to order. Any text works (M, 42, 42 cm, Free size). Separate with comma, / or Enter.
+            </p>
             <FieldError id="field-sizes" message={errors.sizes} />
           </div>
 

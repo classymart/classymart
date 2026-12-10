@@ -7,7 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAction } from "@/lib/auth/requireAdmin";
 import {
   cleanText, makeSlug, MAX_GALLERY_IMAGES, normalizeCategory,
-  normalizeSwatches, parseSizes, parseWholeNumber,
+  normalizeSwatches, parseSizes, parseWholeNumber, SIZES_REQUIRED_MESSAGE,
 } from "@/lib/productInput";
 import { checkImage, isFile, uploadImageWithId } from "@/lib/imageServer";
 import { getCategoryChoices } from "@/lib/catalog";
@@ -123,6 +123,8 @@ export async function createOrUpdateProduct(
   if (!stockR.ok) fieldErrors.stock = stockR.error;
 
   const sizes = parseSizes(formData.get("sizes"));
+  // The shop requires the customer to pick a size, so a product without one could never be ordered.
+  if (sizes.length === 0) fieldErrors.sizes = SIZES_REQUIRED_MESSAGE;
 
   let swatchInput: unknown = [];
   try {
