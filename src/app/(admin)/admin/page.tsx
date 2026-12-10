@@ -32,7 +32,7 @@ export default async function AdminPage() {
   // Fetch data after authorization checks pass
   // Independent queries: run in parallel.
   const [{ data: orders, error }, totalProducts] = await Promise.all([
-    supabase.from("orders").select("total_amount"),
+    supabase.from("orders").select("total_amount, order_status"),
     getProductCount(),
   ]);
 
@@ -41,8 +41,10 @@ export default async function AdminPage() {
     // Handle the error appropriately
   }
 
-  const totalOrders = orders?.length || 0;
-  const totalRevenue = orders?.reduce((sum, order) => sum + order.total_amount, 0) || 0;
+  // Cancelled orders are not counted (pending + confirmed only).
+  const counted = (orders ?? []).filter((order) => order.order_status !== "cancelled");
+  const totalOrders = counted.length;
+  const totalRevenue = counted.reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -50,11 +52,13 @@ export default async function AdminPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <StatCard
           title="Total Revenue"
+          note="Pending + confirmed orders. Cancelled not counted."
           value={`BDT ${totalRevenue.toFixed(2)}`}
           icon={<CreditCard className="w-8 h-8 text-green-500" />}
         />
         <StatCard
           title="Total Orders"
+          note="Pending + confirmed. Cancelled not counted."
           value={totalOrders.toString()}
           icon={<Package className="w-8 h-8 text-blue-500" />}
         />
@@ -72,13 +76,14 @@ export default async function AdminPage() {
   );
 }
 
-function StatCard({ title, value, icon }: { title: string; value: string; icon: React.ReactNode }) {
+function StatCard({ title, value, icon, note }: { title: string; value: string; icon: React.ReactNode; note?: string }) {
   return (
     <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md flex items-center space-x-4">
       <div className="bg-gray-100 dark:bg-gray-700 p-3 rounded-full">{icon}</div>
       <div>
         <p className="text-sm text-gray-500 dark:text-gray-400">{title}</p>
         <p className="text-2xl font-bold">{value}</p>
+        {note && <p className="text-xs text-gray-500 dark:text-gray-400">{note}</p>}
       </div>
     </div>
   );
