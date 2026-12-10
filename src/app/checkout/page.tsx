@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect, useRef, useTransition } from "react";
 import { useCartStore, cartLineKey, colorName } from "@/stores/cart-store";
 import { calculateShipping } from "@/lib/orderPricing";
 import Image from "next/image";
@@ -12,6 +12,9 @@ import { sanitizeImageUrl } from "@/lib/utils";
 
 const ORDER_UNCONFIRMED_MESSAGE =
   "We could not confirm your order. Please check your connection. Your order may already have been placed — please wait a minute before trying again, or contact us.";
+
+/** How long to wait for the success redirect before treating "no result" as a failure. */
+const REDIRECT_WAIT_MS = 3000;
 
 /** next/navigation's redirect() throws an error whose digest starts with NEXT_REDIRECT. */
 function isRedirectError(error: unknown): boolean {
@@ -70,6 +73,16 @@ export default function CheckoutPage() {
   const [isPending, startTransition] = useTransition();
   const [orderError, setOrderError] = useState<string | null>(null);
   const [priceChange, setPriceChange] = useState<{ serverTotal: number; previousTotal: number } | null>(null);
+  const [awaitingRedirect, setAwaitingRedirect] = useState(false);
+  const redirectTimer = useRef<number>();
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      window.clearTimeout(redirectTimer.current);
+    };
+  }, []);
 
   // Send only identifiers + choices. Never prices or totals-to-trust.
   const submitOrder = (form: HTMLFormElement, confirmTotalChange: boolean, expectedTotal: number) => {
@@ -95,8 +108,24 @@ export default function CheckoutPage() {
         setOrderError(ORDER_UNCONFIRMED_MESSAGE);
         return;
       }
+      if (!result) {
+        // No result: either the success redirect (this page is about to be
+        // replaced by /payment/success) or a non-Next response such as a 500 /
+        // 502 / 504 from the host. Keep the button busy, and if we are still on
+        // checkout after a short wait, the order was not confirmed.
+        setAwaitingRedirect(true);
+        window.clearTimeout(redirectTimer.current);
+        redirectTimer.current = window.setTimeout(() => {
+          if (!mountedRef.current) return;
+          setAwaitingRedirect(false);
+          if (window.location.pathname === "/checkout") {
+            setPriceChange(null);
+            setOrderError(ORDER_UNCONFIRMED_MESSAGE);
+          }
+        }, REDIRECT_WAIT_MS);
+        return;
+      }
       // On success the server action redirects, so we only get here on failure.
-      if (!result) return;
       if (result.status === "price_changed") {
         setPriceChange({ serverTotal: result.serverTotal, previousTotal: result.previousTotal });
       } else {
@@ -281,8 +310,8 @@ export default function CheckoutPage() {
               )}
               <CheckoutSubmitButton
                 className="w-full bg-primary text-primary-foreground dark:bg-primary dark:text-rich-black font-bold uppercase tracking-wider font-heading py-4 rounded-lg transition-transform hover:scale-105 disabled:opacity-50"
-                disabled={cart.length === 0 || isPending || !!priceChange}
-                pending={isPending}
+                disabled={cart.length === 0 || isPending || awaitingRedirect || !!priceChange}
+                pending={isPending || awaitingRedirect}
               >
                 Place Order
               </CheckoutSubmitButton>
