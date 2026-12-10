@@ -10,6 +10,15 @@ import { CheckoutSubmitButton } from "@/components/checkout/CheckoutSubmitButton
 import { CheckoutPageLayout } from "@/components/checkout/CheckoutPageLayout";
 import { sanitizeImageUrl } from "@/lib/utils";
 
+const ORDER_UNCONFIRMED_MESSAGE =
+  "We could not confirm your order. Please check your connection. Your order may already have been placed — please wait a minute before trying again, or contact us.";
+
+/** next/navigation's redirect() throws an error whose digest starts with NEXT_REDIRECT. */
+function isRedirectError(error: unknown): boolean {
+  const digest = (error as { digest?: unknown } | null)?.digest;
+  return typeof digest === "string" && digest.startsWith("NEXT_REDIRECT");
+}
+
 type ShippingInfo = {
   email: string;
   phone: string;
@@ -73,7 +82,19 @@ export default function CheckoutPage() {
     }));
     setOrderError(null);
     startTransition(async () => {
-      const result = await placeOrder(lines, expectedTotal, confirmTotalChange, formData);
+      let result: Awaited<ReturnType<typeof placeOrder>>;
+      try {
+        result = await placeOrder(lines, expectedTotal, confirmTotalChange, formData);
+      } catch (error) {
+        // The success redirect must keep working: let Next.js handle it.
+        if (isRedirectError(error)) throw error;
+        // Network dropped or the server failed. The request may still have
+        // reached the server, so never suggest an immediate retry.
+        console.error("placeOrder failed:", error);
+        setPriceChange(null);
+        setOrderError(ORDER_UNCONFIRMED_MESSAGE);
+        return;
+      }
       // On success the server action redirects, so we only get here on failure.
       if (!result) return;
       if (result.status === "price_changed") {
