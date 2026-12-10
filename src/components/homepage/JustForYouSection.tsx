@@ -35,21 +35,33 @@ export function JustForYouSection({ initialProducts, categories }: JustForYouSec
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const inflight = useRef<AbortController | null>(null);
+  // Bumped on every pill click; only the newest click may update the grid.
+  const latestReq = useRef(0);
   const prefetched = useRef<Set<string>>(new Set());
   const listsRef = useRef(lists);
   listsRef.current = lists;
 
   useEffect(() => () => inflight.current?.abort(), []);
 
-  async function load(slug: string, signal?: AbortSignal): Promise<Product[] | null> {
-    const res = await fetch(`/api/home-products?category=${encodeURIComponent(slug)}`, { signal });
+  /**
+   * Products of one category. The category is in the path (a CDN may ignore the
+   * query string) and the response must name the same category, so a response that
+   * belongs to another pill can never end up in the grid.
+   */
+  async function load(slug: string, signal?: AbortSignal): Promise<Product[]> {
+    const res = await fetch(`/api/home-products/${encodeURIComponent(slug)}`, { signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = (await res.json()) as { products: Product[] };
+    const json = (await res.json()) as { category?: string; products?: Product[] };
+    if (json.category !== slug || !Array.isArray(json.products)) {
+      throw new Error(`Response for "${json.category}" does not match "${slug}"`);
+    }
     return json.products;
   }
 
   async function select(slug: string) {
+    const req = ++latestReq.current;
     inflight.current?.abort();
+    inflight.current = null;
     setFailed(false);
     setActive(slug);
     if (listsRef.current[slug]) {
@@ -62,23 +74,24 @@ export function JustForYouSection({ initialProducts, categories }: JustForYouSec
     setLoading(true);
     try {
       const products = await load(slug, controller.signal);
-      if (controller.signal.aborted) return;
-      setLists((cur) => ({ ...cur, [slug]: products ?? [] }));
+      // Always keep the data under its own key; only show it if still the newest click.
+      setLists((cur) => ({ ...cur, [slug]: products }));
+      if (req !== latestReq.current || controller.signal.aborted) return;
       setShownKey(slug);
       setLoading(false);
     } catch (error) {
-      if ((error as Error)?.name === "AbortError") return;
+      if (req !== latestReq.current || (error as Error)?.name === "AbortError") return;
       setLoading(false);
       setFailed(true);
     }
   }
 
-  // Warm the cache while the finger / pointer is on a pill.
+  // Warm the cache while the finger / pointer is on a pill. Never touches what is shown.
   function warm(slug: string) {
     if (listsRef.current[slug] || prefetched.current.has(slug)) return;
     prefetched.current.add(slug);
     load(slug)
-      .then((products) => setLists((cur) => (cur[slug] ? cur : { ...cur, [slug]: products ?? [] })))
+      .then((products) => setLists((cur) => (cur[slug] ? cur : { ...cur, [slug]: products })))
       .catch(() => prefetched.current.delete(slug));
   }
 

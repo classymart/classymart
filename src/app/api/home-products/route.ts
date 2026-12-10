@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { getHomeProducts } from "@/lib/catalog";
 
-// Public, read-only. Used by the homepage "Just For You" category pills.
-// The category must match an existing categories row (checked inside
-// getHomeProducts); anything else returns an empty list. GET + Cache-Control
-// so the CDN can cache it; the data itself is also cached (60 s, tagged).
+// LEGACY: only for browser tabs still running the old bundle. New code uses
+// /api/home-products/[category]. This one must NOT be shared-cached: the Netlify
+// CDN ignores the query string, so every ?category= would get the same cached body.
+// The data itself is still cached server-side (60 s, tagged).
 export const dynamic = "force-dynamic";
 
 const SLUG_RE = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
 
   const products = await getHomeProducts(slug);
   return NextResponse.json(
-    { products },
-    { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } }
+    { category: slug ?? "all", products },
+    { headers: { "Cache-Control": "private, no-store" } }
   );
 }
