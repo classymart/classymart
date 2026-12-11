@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { getOptimizedCloudinaryUrl } from "@/lib/utils";
+import { sanitizeImageUrl } from "@/lib/utils";
 import type { Product } from "@/types/product";
 import { FeaturedMarquee } from "./FeaturedMarquee";
 import styles from "./featured-marquee.module.css";
@@ -37,7 +37,7 @@ function FeaturedCard({ product, index, decorative = false, tilt = true }: CardP
     >
       <div className={styles.photo}>
         <Image
-          src={getOptimizedCloudinaryUrl(images.main, { width: 520 })}
+          src={sanitizeImageUrl(images.main)}
           alt={decorative ? "" : name}
           fill
           loading="lazy"

@@ -4,7 +4,7 @@ import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import useEmblaCarousel from "embla-carousel-react";
-import { getOptimizedCloudinaryUrl } from "@/lib/utils";
+import { sanitizeImageUrl } from "@/lib/utils";
 
 interface FeaturedOffersProps {
   offers: any[];
@@ -22,9 +22,10 @@ export function FeaturedOffers({ offers }: FeaturedOffersProps) {
       <Link href={offer.ctaLink || "#"}>
         <div className="relative aspect-[4/3] rounded-2xl overflow-hidden">
           <Image
-            src={getOptimizedCloudinaryUrl(offer.image, { width: 500 })}
+            src={sanitizeImageUrl(offer.image)}
             alt={offer.title}
             fill
+            sizes="33vw"
             className="object-cover"
           />
           <div className="absolute inset-0 bg-black/40" />

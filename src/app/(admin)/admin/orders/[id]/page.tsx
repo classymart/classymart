@@ -5,7 +5,7 @@ import { ArrowLeft, Phone } from "lucide-react";
 import { requireAdminPage } from "@/lib/auth/requireAdmin";
 import { getAdminOrderDetails } from "@/lib/adminOrders";
 import { orderStatusBadgeClass, orderStatusLabel } from "@/lib/orderStatus";
-import { getOptimizedCloudinaryUrl, sanitizeImageUrl } from "@/lib/utils";
+import { sanitizeImageUrl } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -95,9 +95,7 @@ export default async function AdminOrderDetailsPage({ params }: { params: { id: 
                 <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-white/10">
                   <Image
                     src={
-                      item.image
-                        ? getOptimizedCloudinaryUrl(sanitizeImageUrl(item.image), { width: 200 })
-                        : sanitizeImageUrl(null)
+                      sanitizeImageUrl(item.image)
                     }
                     alt={item.name}
                     fill

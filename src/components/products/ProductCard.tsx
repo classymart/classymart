@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Star, Heart } from "lucide-react";
 import { Product } from "@/types/product";
-import { cn, getOptimizedCloudinaryUrl } from "@/lib/utils";
+import { cn, sanitizeImageUrl } from "@/lib/utils";
 
 interface ProductCardProps {
   product: Product;
@@ -18,10 +18,10 @@ export function ProductCard({ product, className }: ProductCardProps) {
 
   const { name, slug, price, originalPrice, images, rating, reviewCount, salePercentage } = product;
   const mainImage = images?.main 
-    ? getOptimizedCloudinaryUrl(images.main, { width: 400 }) 
+    ? sanitizeImageUrl(images.main) 
     : "/images/placeholder.png";
   const hoverImage = images?.gallery?.[0] 
-    ? getOptimizedCloudinaryUrl(images.gallery[0], { width: 400 }) 
+    ? sanitizeImageUrl(images.gallery[0]) 
     : mainImage;
   const hasHoverImage = hoverImage && hoverImage !== mainImage;
 

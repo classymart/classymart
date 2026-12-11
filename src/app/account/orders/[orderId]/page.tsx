@@ -75,6 +75,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
                       src={sanitizeImageUrl(item.images.main)}
                       alt={item.name}
                       fill
+                      sizes="80px"
                       className="object-cover"
                     />
                   ) : (

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import useEmblaCarousel from 'embla-carousel-react';
-import { cn, getOptimizedCloudinaryUrl } from '@/lib/utils';
+import { cn, getOptimizedCloudinaryUrl, sanitizeImageUrl } from '@/lib/utils';
 import Lightbox from 'yet-another-react-lightbox';
 import 'yet-another-react-lightbox/styles.css';
 import { ZoomIn } from 'lucide-react';
@@ -59,7 +59,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({ product, selecte
                 onClick={() => handleMobileImageClick(index)}
               >
                 <Image
-                  src={getOptimizedCloudinaryUrl(src, { width: 800 })}
+                  src={sanitizeImageUrl(src)}
                   alt={`${productName} image ${index + 1}`}
                   fill
                   className="object-cover"
@@ -94,7 +94,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({ product, selecte
           }}
         >
           <Image
-            src={getOptimizedCloudinaryUrl(selectedImage, { width: 800 })}
+            src={sanitizeImageUrl(selectedImage)}
             alt={`Featured image of ${productName}`}
             fill
             className="object-cover transition-opacity duration-300"
@@ -118,7 +118,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({ product, selecte
               )}
             >
               <Image
-                src={getOptimizedCloudinaryUrl(src, { width: 200 })}
+                src={sanitizeImageUrl(src)}
                 alt={`${productName} thumbnail ${index + 1}`}
                 fill
                 className="object-cover"

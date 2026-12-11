@@ -244,10 +244,10 @@ export function Footer() {
             </span>
             <div className="flex items-center gap-2 font-sans text-xs font-medium text-foreground">
               <div className="relative h-6 w-10">
-                <Image src="/icons/bkash.png" alt="bKash" fill className="object-contain" />
+                <Image src="/icons/bkash.png" alt="bKash" fill sizes="40px" className="object-contain" />
               </div>
               <div className="relative h-6 w-10">
-                <Image src="/icons/nagod.png" alt="Nagad" fill className="object-contain" />
+                <Image src="/icons/nagod.png" alt="Nagad" fill sizes="40px" className="object-contain" />
               </div>
             </div>
           </div>
