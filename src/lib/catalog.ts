@@ -10,6 +10,14 @@ import { normalizeCategory } from "@/lib/productInput";
 // returns an empty value on error, so empty or unavailable tables never crash
 // a page.
 
+/**
+ * How long public catalog data may be served from cache. Admin product/category
+ * saves clear it at once (tags "products" / "categories"). The cached loaders
+ * THROW on a database error, so a failed read is never stored; the exported
+ * functions catch it and return an empty value.
+ */
+const CATALOG_TTL = 300;
+
 // ---------------------------------------------------------------------------
 // Row types (snake_case, as stored in supabase/migrations/001_catalog.sql)
 // ---------------------------------------------------------------------------
@@ -254,6 +262,25 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
   }
 }
 
+/**
+ * Product page (ISR). Tagged "products" so an admin save refreshes it at once.
+ * Unlike getProductBySlug it THROWS on a database error: the page then keeps its
+ * last good version instead of caching a "not found".
+ */
+export const getProductForPage = unstable_cache(
+  async (slug: string): Promise<Product | null> => {
+    const { data, error } = await supabasePublic
+      .from("products")
+      .select("*")
+      .eq("slug", slug)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? toProduct(data as ProductRow) : null;
+  },
+  ["product-page-v1"],
+  { revalidate: CATALOG_TTL, tags: ["products"] }
+);
+
 export async function getAllProducts(): Promise<Product[]> {
   return selectProducts((q) => q.order("created_at", { ascending: false }), "all");
 }
@@ -401,43 +428,43 @@ function deriveCategories(rawCategories: Array<string | null>): Category[] {
 
 const loadCategories = unstable_cache(
   async (): Promise<Category[]> => {
-    try {
-      const { data, error } = await supabasePublic
-        .from("categories")
-        .select("slug, name, sort_order, is_active")
-        .order("sort_order", { ascending: true })
-        .order("name", { ascending: true });
-      if (!error && data && data.length > 0) {
-        return data.map((r: any) => ({
-          slug: r.slug,
-          name: r.name,
-          sortOrder: r.sort_order ?? 0,
-          isActive: r.is_active ?? true,
-        }));
-      }
-      // Table missing (error) or still empty: derive from the products.
-      const { data: rows, error: prodError } = await supabasePublic.from("products").select("category");
-      if (prodError) throw prodError;
-      return deriveCategories((rows ?? []).map((r: { category: string | null }) => r.category));
-    } catch (error) {
-      console.error("Error fetching categories:", error);
-      return [];
+    const { data, error } = await supabasePublic
+      .from("categories")
+      .select("slug, name, sort_order, is_active")
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true });
+    if (!error && data && data.length > 0) {
+      return data.map((r: any) => ({
+        slug: r.slug,
+        name: r.name,
+        sortOrder: r.sort_order ?? 0,
+        isActive: r.is_active ?? true,
+      }));
     }
+    // Table missing (error) or still empty: derive from the products.
+    const { data: rows, error: prodError } = await supabasePublic.from("products").select("category");
+    if (prodError) throw prodError;
+    return deriveCategories((rows ?? []).map((r: { category: string | null }) => r.category));
   },
   ["categories-v1"],
-  { revalidate: 60, tags: ["categories"] }
+  { revalidate: CATALOG_TTL, tags: ["categories"] }
 );
 
 export async function getAllCategories(): Promise<Category[]> {
-  return loadCategories();
+  try {
+    return await loadCategories();
+  } catch (error) {
+    console.error("Error fetching categories:", error);
+    return [];
+  }
 }
 
 export async function getActiveCategories(): Promise<Category[]> {
-  return (await loadCategories()).filter((c) => c.isActive);
+  return (await getAllCategories()).filter((c) => c.isActive);
 }
 
 export async function getCategoryBySlug(slug: string): Promise<Category | null> {
-  return (await loadCategories()).find((c) => c.slug === slug) ?? null;
+  return (await getAllCategories()).find((c) => c.slug === slug) ?? null;
 }
 
 export interface AdminCategory extends Category {
@@ -541,32 +568,41 @@ function applyCategory(q: any, category: Category | null): any {
   return raws.length === 1 ? q.eq("category", raws[0]) : q.in("category", raws);
 }
 
-export const getCollectionPage = unstable_cache(
+/** Category lookup for the cached loaders below: throws instead of "not found" on error. */
+async function findCategory(slug: string): Promise<Category | null> {
+  return (await loadCategories()).find((c) => c.slug === slug) ?? null;
+}
+
+const loadCollectionPage = unstable_cache(
   async (query: CollectionQuery): Promise<{ products: Product[]; total: number }> => {
-    try {
-      const category = query.slug === "all" ? null : await getCategoryBySlug(query.slug);
-      if (query.slug !== "all" && !category) return { products: [], total: 0 };
+    const category = query.slug === "all" ? null : await findCategory(query.slug);
+    if (query.slug !== "all" && !category) return { products: [], total: 0 };
 
-      let q: any = applyCategory(supabasePublic.from("products").select("*", { count: "exact" }), category);
-      if (query.min !== null) q = q.gte("price", query.min);
-      if (query.max !== null) q = q.lte("price", query.max);
+    let q: any = applyCategory(supabasePublic.from("products").select("*", { count: "exact" }), category);
+    if (query.min !== null) q = q.gte("price", query.min);
+    if (query.max !== null) q = q.lte("price", query.max);
 
-      if (query.sort === "price-asc") q = q.order("price", { ascending: true });
-      else if (query.sort === "price-desc") q = q.order("price", { ascending: false });
-      q = q.order("created_at", { ascending: false });
+    if (query.sort === "price-asc") q = q.order("price", { ascending: true });
+    else if (query.sort === "price-desc") q = q.order("price", { ascending: false });
+    q = q.order("created_at", { ascending: false });
 
-      const from = (query.page - 1) * COLLECTION_PAGE_SIZE;
-      const { data, count, error } = await q.range(from, from + COLLECTION_PAGE_SIZE - 1);
-      if (error) throw error;
-      return { products: ((data ?? []) as ProductRow[]).map(toProduct), total: count ?? 0 };
-    } catch (error) {
-      console.error("Error fetching collection page:", error);
-      return { products: [], total: 0 };
-    }
+    const from = (query.page - 1) * COLLECTION_PAGE_SIZE;
+    const { data, count, error } = await q.range(from, from + COLLECTION_PAGE_SIZE - 1);
+    if (error) throw error;
+    return { products: ((data ?? []) as ProductRow[]).map(toProduct), total: count ?? 0 };
   },
   ["collection-page-v2"],
-  { revalidate: 60, tags: ["products", "categories"] }
+  { revalidate: CATALOG_TTL, tags: ["products", "categories"] }
 );
+
+export async function getCollectionPage(query: CollectionQuery): Promise<{ products: Product[]; total: number }> {
+  try {
+    return await loadCollectionPage(query);
+  } catch (error) {
+    console.error("Error fetching collection page:", error);
+    return { products: [], total: 0 };
+  }
+}
 
 export const HOME_BATCH = 12;
 
@@ -575,31 +611,35 @@ export const HOME_BATCH = 12;
  * Returns up to HOME_BATCH + 1 rows (the extra one only tells "there is more").
  * Long text fields are dropped: the cards do not use them.
  */
-export const getHomeProducts = unstable_cache(
+const loadHomeProducts = unstable_cache(
   async (slug: string | null): Promise<Product[]> => {
-    try {
-      const category = slug ? await getCategoryBySlug(slug) : null;
-      if (slug && !category) return [];
-      const q: any = applyCategory(supabasePublic.from("products").select("*"), category)
-        .gt("stock", 0)
-        .order("created_at", { ascending: false })
-        .limit(HOME_BATCH + 1);
-      const { data, error } = await q;
-      if (error) throw error;
-      return ((data ?? []) as ProductRow[]).map(toProduct).map((p) => ({
-        ...p,
-        longDescription: "",
-        sizingAndFit: "",
-        materialsAndCare: "",
-      }));
-    } catch (error) {
-      console.error("Error fetching home products:", error);
-      return [];
-    }
+    const category = slug ? await findCategory(slug) : null;
+    if (slug && !category) return [];
+    const q: any = applyCategory(supabasePublic.from("products").select("*"), category)
+      .gt("stock", 0)
+      .order("created_at", { ascending: false })
+      .limit(HOME_BATCH + 1);
+    const { data, error } = await q;
+    if (error) throw error;
+    return ((data ?? []) as ProductRow[]).map(toProduct).map((p) => ({
+      ...p,
+      longDescription: "",
+      sizingAndFit: "",
+      materialsAndCare: "",
+    }));
   },
   ["home-products-v1"],
-  { revalidate: 60, tags: ["products", "categories"] }
+  { revalidate: CATALOG_TTL, tags: ["products", "categories"] }
 );
+
+export async function getHomeProducts(slug: string | null): Promise<Product[]> {
+  try {
+    return await loadHomeProducts(slug);
+  } catch (error) {
+    console.error("Error fetching home products:", error);
+    return [];
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Featured offers

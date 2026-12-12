@@ -1,12 +1,20 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getActiveCategories, getProductBySlug } from '@/lib/catalog';
+import { getActiveCategories, getProductForPage } from '@/lib/catalog';
 import { DEFAULT_PLACEHOLDER_IMAGE } from '@/lib/utils';
 import { ProductPageClient } from '@/components/products/ProductPageClient';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { breadcrumbJsonLd, DEFAULT_OG_IMAGE, DEFAULT_TWITTER_IMAGE, ogImageUrl, productJsonLd, truncateAtWord } from '@/lib/seo';
 
-export const revalidate = 60; // ISR: Revalidate every 60 seconds
+// ISR: served from the CDN, rebuilt at most every 5 minutes or right after an
+// admin save.
+export const revalidate = 300;
+
+// Nothing is prerendered at build time; each product page is generated on its
+// first visit and then cached. Without this the route renders on every request.
+export function generateStaticParams() {
+  return [];
+}
 
 interface ProductPageProps {
   params: {
@@ -14,13 +22,13 @@ interface ProductPageProps {
   };
 }
 
-function productDescription(product: NonNullable<Awaited<ReturnType<typeof getProductBySlug>>>): string {
+function productDescription(product: NonNullable<Awaited<ReturnType<typeof getProductForPage>>>): string {
   const text = product.shortDescription || product.longDescription || '';
   return truncateAtWord(text, 160) || `${product.name} - ৳${product.price} at Classy Mart.`;
 }
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
-  const product = await getProductBySlug(params.productHandle);
+  const product = await getProductForPage(params.productHandle);
 
   if (!product) {
     return {
@@ -66,7 +74,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 }
 
 export default async function ProductPage({ params }: ProductPageProps) {
-  const product = await getProductBySlug(params.productHandle);
+  const product = await getProductForPage(params.productHandle);
 
   if (!product) {
     notFound();

@@ -27,7 +27,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
 
   return (
     <div className={cn("group flex h-full flex-col rounded-lg border border-border dark:border-zinc-800 p-4", className)}>
-      <Link href={`/products/${slug}`} className="block flex-1">
+      <Link prefetch={false} href={`/products/${slug}`} className="block flex-1">
         <div className="relative aspect-[3/4] overflow-hidden rounded-md">
           {/* Main Image */}
           <Image

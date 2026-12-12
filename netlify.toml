@@ -4,3 +4,31 @@
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+# Brand icons rarely change: let browsers keep them for a week instead of asking
+# on every page view. If one is replaced, give the new file a new name.
+
+[[headers]]
+  for = "/icons/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/logo-cm.webp"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/logo.png"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/web-app-manifest-192x192.png"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/web-app-manifest-512x512.png"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"

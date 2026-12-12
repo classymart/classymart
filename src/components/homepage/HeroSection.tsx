@@ -29,6 +29,7 @@ function HeroFallback() {
             Premium men&apos;s fashion, delivered across Bangladesh.
           </p>
           <Link
+            prefetch={false}
             href="/collections/all"
             className="rounded-full bg-foreground px-7 py-3 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
@@ -79,7 +80,7 @@ export function HeroSection({ slides }: HeroSectionProps) {
                   aria-roledescription="slide"
                   aria-label={`${i + 1} of ${count}`}
                 >
-                  <Link href={`/products/${slide.slug}`} className={styles.frame}>
+                  <Link prefetch={false} href={`/products/${slide.slug}`} className={styles.frame}>
                     <picture>
                       <source
                         media="(min-width: 1024px)"

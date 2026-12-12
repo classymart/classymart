@@ -4,7 +4,7 @@ import { getHomeProducts } from "@/lib/catalog";
 // LEGACY: only for browser tabs still running the old bundle. New code uses
 // /api/home-products/[category]. This one must NOT be shared-cached: the Netlify
 // CDN ignores the query string, so every ?category= would get the same cached body.
-// The data itself is still cached server-side (60 s, tagged).
+// The data itself is still cached server-side (300 s, tagged).
 export const dynamic = "force-dynamic";
 
 const SLUG_RE = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;

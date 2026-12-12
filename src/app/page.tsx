@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-export const revalidate = 60; // ISR: Revalidate every 60 seconds
+export const revalidate = 300; // ISR: rebuilt at most every 5 minutes, or on an admin save
 
 // Title, description and the share image come from the root layout and
 // opengraph-image; only the canonical is set here.

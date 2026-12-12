@@ -35,6 +35,7 @@ export function MobileNav() {
                     {navLinks.map(({ href, label }) => (
                         <SheetClose asChild key={href}>
                             <Link
+                                prefetch={false}
                                 href={href}
                                 className="px-4 py-2 rounded-md text-lg font-medium transition-colors text-soft-white"
                             >

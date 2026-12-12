@@ -33,7 +33,7 @@ export function Pagination({ basePath, query, totalPages }: PaginationProps) {
   return (
     <nav aria-label="Pagination" className="mt-10 flex flex-wrap items-center justify-center gap-2 font-sans">
       {page > 1 ? (
-        <Link href={href(page - 1)} className={`${item} border-border bg-card text-foreground hover:bg-accent`} rel="prev" aria-label="Previous page">
+        <Link prefetch={false} href={href(page - 1)} className={`${item} border-border bg-card text-foreground hover:bg-accent`} rel="prev" aria-label="Previous page">
           <ChevronLeft size={18} aria-hidden />
         </Link>
       ) : null}
@@ -44,6 +44,7 @@ export function Pagination({ basePath, query, totalPages }: PaginationProps) {
           </span>
         ) : (
           <Link
+            prefetch={false}
             key={n}
             href={href(n)}
             aria-current={n === page ? "page" : undefined}
@@ -59,7 +60,7 @@ export function Pagination({ basePath, query, totalPages }: PaginationProps) {
         )
       )}
       {page < totalPages ? (
-        <Link href={href(page + 1)} className={`${item} border-border bg-card text-foreground hover:bg-accent`} rel="next" aria-label="Next page">
+        <Link prefetch={false} href={href(page + 1)} className={`${item} border-border bg-card text-foreground hover:bg-accent`} rel="next" aria-label="Next page">
           <ChevronRight size={18} aria-hidden />
         </Link>
       ) : null}

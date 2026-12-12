@@ -83,6 +83,7 @@ export default function OurStoryPage() {
         {/* Final Call to Action */}
         <div className="text-center mt-20">
           <Link
+            prefetch={false}
             href="/collections/all"
             className="inline-block bg-primary text-rich-black font-bold font-heading px-8 py-4 rounded-full text-lg uppercase tracking-wide transition-transform hover:scale-105 active:scale-95"
           >

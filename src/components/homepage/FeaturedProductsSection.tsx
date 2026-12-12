@@ -27,6 +27,7 @@ function FeaturedCard({ product, index, decorative = false, tilt = true }: CardP
 
   return (
     <Link
+      prefetch={false}
       href={`/products/${slug}`}
       className={`${styles.card} ${decorative ? styles.copy : ""}`}
       data-tone={index % TONES}
@@ -92,6 +93,7 @@ export function FeaturedProductsSection({ products }: FeaturedProductsSectionPro
             </h2>
           </div>
           <Link
+            prefetch={false}
             href="/collections/all"
             className="shrink-0 text-sm font-semibold text-foreground underline-offset-4 hover:underline"
           >

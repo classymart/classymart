@@ -84,9 +84,9 @@ export function Header() {
         {/* Left Group: Logo + Welcome Message */}
         <div className="flex items-center gap-4">
           {/* Logo */}
-          <Link href="/" aria-label="Classy Mart Homepage" className="flex items-center gap-2 flex-shrink-0">
+          <Link prefetch={false} href="/" aria-label="Classy Mart Homepage" className="flex items-center gap-2 flex-shrink-0">
             <Image
-              src="/logo-cm.jpeg"
+              src="/logo-cm.webp"
               alt="Classy Mart"
               width={80}
               height={80}
@@ -113,6 +113,7 @@ export function Header() {
           <ul className="flex items-center space-x-8">
             <li>
               <Link
+                prefetch={false}
                 href="/collections/all"
                 className="font-sans text-sm font-medium uppercase tracking-wide transition-colors dark:text-foreground/60 dark:hover:text-foreground hover:text-primary"
               >
@@ -121,6 +122,7 @@ export function Header() {
             </li>
             <li>
               <Link
+                prefetch={false}
                 href="/story"
                 className="font-sans text-sm font-medium uppercase tracking-wide text-foreground dark:text-foreground/60 hover:text-foreground dark:hover:text-foreground"
               >
@@ -130,6 +132,7 @@ export function Header() {
 
             <li>
               <Link
+                prefetch={false}
                 href="/contact"
                 className="font-sans text-sm font-medium uppercase tracking-wide text-foreground dark:text-foreground/60 hover:text-foreground dark:hover:text-foreground"
               >
@@ -145,6 +148,7 @@ export function Header() {
           <div className="hidden md:flex">
             {user ? (
               <Link
+                prefetch={false}
                 href={profile?.role === 'admin' ? '/admin' : '/account'}
                 aria-label={profile?.role === 'admin' ? 'Admin Dashboard' : 'Account'}
                 className="text-foreground dark:text-foreground/60 hover:text-foreground dark:hover:text-foreground"

@@ -65,6 +65,7 @@ export function BottomNavBar() {
     >
       {/* Home */}
       <Link
+        prefetch={false}
         href="/"
         className="flex flex-col items-center gap-1 text-foreground dark:text-foreground/60 hover:text-foreground dark:hover:text-foreground active:text-foreground dark:active:text-foreground"
       >
@@ -74,6 +75,7 @@ export function BottomNavBar() {
 
       {/* Collections */}
       <Link
+        prefetch={false}
         href="/collections/all"
         className="flex flex-col items-center gap-1 text-foreground dark:text-foreground/60 hover:text-foreground dark:hover:text-foreground active:text-foreground dark:active:text-foreground"
       >
@@ -99,6 +101,7 @@ export function BottomNavBar() {
       {/* Account */}
       {user ? (
         <Link
+          prefetch={false}
           href={profile?.role === 'admin' ? '/admin' : '/account'}
           aria-label={profile?.role === 'admin' ? 'Admin Dashboard' : 'Account'}
           className="flex flex-col items-center gap-1 text-foreground dark:text-foreground/60 hover:text-foreground dark:hover:text-foreground active:text-foreground dark:active:text-foreground"

@@ -40,9 +40,9 @@ export function Footer() {
         <div className="grid grid-cols-2 gap-8 lg:grid-cols-4 lg:gap-12">
           {/* Column 1: Brand */}
           <div className="col-span-2 lg:col-span-1">
-            <Link href="/" aria-label="Classy Mart Homepage" className="inline-flex items-center gap-2">
+            <Link prefetch={false} href="/" aria-label="Classy Mart Homepage" className="inline-flex items-center gap-2">
               <Image
-                src="/logo-cm.jpeg"
+                src="/logo-cm.webp"
                 alt="Classy Mart"
                 width={80}
                 height={80}
@@ -57,6 +57,7 @@ export function Footer() {
             {/* Social Media Icons */}
             <div className="mt-6 flex gap-4">
               <Link
+                prefetch={false}
                 href={contactDetails.socialMedia.facebook}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -66,6 +67,7 @@ export function Footer() {
                 <FontAwesomeIcon icon={faFacebookF} strokeWidth={1.5} size="lg" />
               </Link>
               <Link
+                prefetch={false}
                 href={contactDetails.socialMedia.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -75,6 +77,7 @@ export function Footer() {
                 <FontAwesomeIcon icon={faInstagram} strokeWidth={1.5} size="lg" />
               </Link>
               <Link
+                prefetch={false}
                 href={contactDetails.socialMedia.tiktok}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -84,6 +87,7 @@ export function Footer() {
                 <FontAwesomeIcon icon={faTiktok} strokeWidth={1.5} size="lg" />
               </Link>
               <Link
+                prefetch={false}
                 href={contactDetails.socialMedia.whatsapp}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -93,6 +97,7 @@ export function Footer() {
                 <FontAwesomeIcon icon={faWhatsapp} strokeWidth={1.5} size="lg" />
               </Link>
               <Link
+                prefetch={false}
                 href={contactDetails.socialMedia.telegram}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -112,6 +117,7 @@ export function Footer() {
             <ul className="mt-4 space-y-3">
               <li>
                 <Link
+                  prefetch={false}
                   href="/collections/t-shirt"
                   className="font-sans text-sm text-foreground/60 hover:text-foreground"
                 >
@@ -120,6 +126,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
+                  prefetch={false}
                   href="/collections/shirt"
                   className="font-sans text-sm text-foreground/60 hover:text-foreground"
                 >
@@ -128,6 +135,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
+                  prefetch={false}
                   href="/collections/pant"
                   className="font-sans text-sm text-foreground/60 hover:text-foreground"
                 >
@@ -136,6 +144,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
+                  prefetch={false}
                   href="/collections/panjabi"
                   className="font-sans text-sm text-foreground/60 hover:text-foreground"
                 >
@@ -153,6 +162,7 @@ export function Footer() {
             <ul className="mt-4 space-y-3">
               <li>
                 <Link
+                  prefetch={false}
                   href="/story"
                   className="font-sans text-sm text-foreground/60 hover:text-foreground"
                 >
@@ -161,6 +171,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
+                  prefetch={false}
                   href="/contact"
                   className="font-sans text-sm text-foreground/60 hover:text-foreground"
                 >
@@ -169,6 +180,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
+                  prefetch={false}
                   href="/privacy-policy"
                   className="font-sans text-sm text-foreground/60 hover:text-foreground"
                 >
@@ -177,6 +189,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
+                  prefetch={false}
                   href="/terms-of-service"
                   className="font-sans text-sm text-foreground/60 hover:text-foreground"
                 >
@@ -202,6 +215,7 @@ export function Footer() {
                 {/* WhatsApp & Telegram */}
                 <li className="flex items-center space-x-2">
                     <Link
+                        prefetch={false}
                         href={contactDetails.socialMedia.whatsapp}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -211,6 +225,7 @@ export function Footer() {
                         <FontAwesomeIcon icon={faWhatsapp} size="sm" />
                     </Link>
                     <Link
+                        prefetch={false}
                         href={contactDetails.socialMedia.telegram}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -244,10 +259,10 @@ export function Footer() {
             </span>
             <div className="flex items-center gap-2 font-sans text-xs font-medium text-foreground">
               <div className="relative h-6 w-10">
-                <Image src="/icons/bkash.png" alt="bKash" fill sizes="40px" className="object-contain" />
+                <Image src="/icons/bkash.webp" alt="bKash" fill sizes="40px" className="object-contain" />
               </div>
               <div className="relative h-6 w-10">
-                <Image src="/icons/nagod.png" alt="Nagad" fill sizes="40px" className="object-contain" />
+                <Image src="/icons/nagod.webp" alt="Nagad" fill sizes="40px" className="object-contain" />
               </div>
             </div>
           </div>

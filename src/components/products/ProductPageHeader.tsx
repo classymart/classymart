@@ -14,6 +14,7 @@ export function ProductPageHeader() {
   return (
     <header className="sticky top-0 z-40 flex items-center justify-between bg-background px-4 py-2">
       <Link
+        prefetch={false}
         href="/"
         className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-secondary"
         aria-label="Go back"

@@ -130,6 +130,7 @@ export function JustForYouSection({ initialProducts, categories }: JustForYouSec
           </h2>
 
           <Link
+            prefetch={false}
             href="/collections/all"
             className="order-2 inline-flex h-11 items-center gap-1 text-sm font-semibold text-foreground underline-offset-4 hover:underline lg:order-3"
           >
@@ -225,6 +226,7 @@ export function JustForYouSection({ initialProducts, categories }: JustForYouSec
         {shownKey !== ALL && (showMoreAlways || showMoreMobileOnly) && !loading && (
           <div className={`mt-6 text-center ${showMoreMobileOnly ? "md:hidden" : ""}`}>
             <Link
+              prefetch={false}
               href={viewAllHref}
               className="inline-flex h-11 items-center gap-1.5 text-sm font-semibold text-foreground underline underline-offset-4"
             >
@@ -235,6 +237,7 @@ export function JustForYouSection({ initialProducts, categories }: JustForYouSec
 
         <div className="mt-10 flex justify-center">
           <Link
+            prefetch={false}
             href="/collections/all"
             className="flex h-14 w-full max-w-md items-center justify-center gap-2 rounded-full bg-foreground px-8 text-base font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >

@@ -41,6 +41,7 @@ export function CategoryPillLinks({
         {includeAll && (
           <li className="shrink-0">
             <Link
+              prefetch={false}
               href={`/collections/all${querySuffix}`}
               className={`${base} ${activeSlug === "all" ? active : idle}`}
               aria-current={activeSlug === "all" ? "page" : undefined}
@@ -52,6 +53,7 @@ export function CategoryPillLinks({
         {categories.map((c) => (
           <li key={c.slug} className="shrink-0">
             <Link
+              prefetch={false}
               href={`/collections/${c.slug}${querySuffix}`}
               className={`${base} ${activeSlug === c.slug ? active : idle}`}
               aria-current={activeSlug === c.slug ? "page" : undefined}
@@ -63,6 +65,7 @@ export function CategoryPillLinks({
         {seeAll && (
           <li className="shrink-0">
             <Link
+              prefetch={false}
               href="/collections/all"
               className="flex h-11 shrink-0 items-center whitespace-nowrap px-3 text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
             >

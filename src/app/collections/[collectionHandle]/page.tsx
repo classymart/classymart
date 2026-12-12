@@ -21,7 +21,7 @@ import { breadcrumbJsonLd, DEFAULT_OG_IMAGE, DEFAULT_TWITTER_IMAGE } from "@/lib
 
 // This page reads searchParams, so it renders per request. The database reads
 // inside getCollectionPage / getActiveCategories are cached
-// (60 s, tagged), so repeated views do not hit Supabase every time.
+// (300 s, tagged), so repeated views do not hit Supabase every time.
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -132,6 +132,7 @@ export default async function CollectionPage({ params, searchParams }: Collectio
                   : "New styles are added often. Check back soon or browse everything we have."}
               </p>
               <Link
+                prefetch={false}
                 href={hasActiveFilters(query) ? `${basePath}${toQueryString({ sort: query.sort })}` : "/collections/all"}
                 className="mt-6 inline-flex h-12 items-center rounded-full bg-foreground px-7 text-sm font-semibold text-background"
               >
